@@ -74,4 +74,5 @@ Another folder for firmware, machine data and states: environment variable `D11_
 `python -m unittest discover -s tests` runs without firmware; the tests with firmware start on their own when
 `firmware/` is complete. After changes in `native/` also rebuild the DLL (`python native/build.py --windows`).
 
-New version: number in `d11/__init__.py`, build the setup, attach it to a GitHub release `v<number>`.
+New version: number in `d11/__init__.py`, build the setup, copy it to
+`download/Dialog-11-Emulator_Setup.exe`.

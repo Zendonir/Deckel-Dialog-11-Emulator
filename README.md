@@ -10,9 +10,10 @@ Steuerung oder der Maschine und nicht mit ihnen verbunden; Namen dienen nur der 
 
 ## Starten
 
-**Windows:** Den [Installer](https://github.com/Zendonir/Deckel-Dialog-11-Emulator/releases/latest) laden und ausführen.
-Er bringt alles mit, auch Python, und braucht keine Administratorrechte. Er ist nicht signiert; meldet sich Windows
-SmartScreen, auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken.
+**Windows:** Den [Installer](https://github.com/Zendonir/Deckel-Dialog-11-Emulator/raw/main/download/Dialog-11-Emulator_Setup.exe)
+laden und ausführen (Windows 10/11, 64 Bit). Er bringt alles mit, auch Python, und braucht keine Administratorrechte.
+Er ist nicht signiert; meldet sich Windows SmartScreen, auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken.
+Geprüft ist er bisher nur unter Wine, nicht auf einem echten Windows-PC.
 
 **Linux:** Repository laden, `./start.sh` ausführen. Nötig sind Python ab 3.9 und für den ersten Start ein C++-Compiler
 (`sudo apt install g++`).
@@ -103,9 +104,9 @@ your own EPROMs runs on emulated processors and is operated in the browser.
 **No firmware included.** Use the EPROM contents of your own control. Not a product of, and not affiliated with, the
 makers of the control or the machine; names are used for description only.
 
-**Windows:** download and run the [setup](https://github.com/Zendonir/Deckel-Dialog-11-Emulator/releases/latest). It
+**Windows:** download and run the [setup](https://github.com/Zendonir/Deckel-Dialog-11-Emulator/raw/main/download/Dialog-11-Emulator_Setup.exe). It
 brings everything, Python included, and needs no administrator rights. It is not signed; if SmartScreen appears, choose
-"More info" and "Run anyway". **Linux:** `./start.sh` in the repository (Python 3.9 or newer, once `g++`).
+"More info" and "Run anyway". So far it is tested with Wine only, not on a real Windows PC. **Linux:** `./start.sh` in the repository (Python 3.9 or newer, once `g++`).
 
 The browser opens with **Set up**: drop your EPROM dumps (ZIP is fine) and, if you have it, the parameter file of the
 machine (`.TAP`) there, then switch on. Known dumps are recognised by content. The `.TAP` file must fit the firmware
