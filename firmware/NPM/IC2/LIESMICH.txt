@@ -1,0 +1,4 @@
+NPM SPS-Anwenderprogramm / PLC user program
+Chip IC2, 32 KiB
+EPROM-Dump hier ablegen, Dateiname beliebig.
+Put the EPROM dump here, any file name.

@@ -1,0 +1,151 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Dialog 11 Emulator</title>
+<style>
+body{background:#23262a;color:#ddd;font:13px sans-serif;margin:12px}
+button{font:12px sans-serif;cursor:pointer;border-radius:4px;border:1px solid #000;background:#2b2e33;color:#eee;user-select:none;touch-action:none}
+button:active,button.on{filter:brightness(1.7)}
+#bar{display:flex;gap:10px;align-items:center;margin-bottom:10px;min-height:30px;flex-wrap:wrap}
+#bar button{padding:6px 14px}
+#power.live{background:#3c8a3c}
+#msg{color:#fc6}
+progress{width:220px}
+.wrap{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.cab{background:#17191c;border-radius:14px;padding:16px}
+#scr{width:800px;height:500px;max-width:100%;image-rendering:pixelated;display:block;margin:0 auto 12px;background:#000;border-radius:6px}
+.row{display:flex;gap:4px;margin-bottom:4px}
+.soft{justify-content:center;gap:0;width:800px;max-width:100%;margin:0 auto 10px}
+.soft button{flex:1;margin:0 6px;height:24px}
+.k{width:32px;height:26px;padding:0}.k.w{width:56px}
+.ed .k{width:62px;font-size:11px}
+.cols{display:flex;gap:22px;flex-wrap:wrap;justify-content:center}
+.m{width:46px;height:36px;font-size:14px;background:#3c8a3c;color:#fff}
+.m.r{background:#c23b2c}.m.y{background:#b9b9b0;color:#111}
+.grid{display:grid;gap:6px;justify-content:center}
+.t{text-align:center;color:#aaa;margin-bottom:4px}
+.knob{width:92px;text-align:center}
+.dial{width:54px;height:54px;border-radius:50%;margin:2px auto;background:#111;border:3px solid #444;position:relative;cursor:pointer}
+.dial i{position:absolute;left:25px;top:4px;width:4px;height:20px;background:#eee;transform-origin:2px 23px;border-radius:2px}
+.v{color:#9cf}
+.view{flex:1;min-width:380px}
+#m3d{width:100%;height:480px;display:block;border-radius:10px}
+#pos{white-space:pre;font:bold 14px monospace;color:#9f9;margin:8px 0}
+.view .row{flex-wrap:wrap;align-items:center;gap:6px}
+table{border-collapse:collapse}td{text-align:center;padding:1px 3px}
+details{margin-top:12px}pre{color:#9c9;white-space:pre-wrap;font-size:11px;max-width:1200px}
+</style></head><body>
+<div id="bar"><button id="power"></button><button id="read" hidden></button><span id="info"></span><progress id="prog" max="1" hidden></progress><span id="msg"></span></div>
+<div class="wrap">
+<div class="cab">
+ <img id="scr" src="/screen.png" alt="">
+ <div class="row soft" id="soft"></div>
+ <div class="cols">
+  <div id="kbd"></div>
+  <div id="ed" class="ed"></div>
+ </div>
+ <div class="cols" style="margin-top:14px">
+  <div><div class="t" data-t="keysw"></div><div class="grid" id="keysw" style="grid-template-columns:46px 46px"></div></div>
+  <div><div class="t" data-t="drives"></div><div class="grid" style="grid-template-columns:46px 46px">
+   <button class="m r" id="d0">0</button><button class="m" id="d1">I</button></div><div class="t v" id="drv" style="margin-top:4px"></div></div>
+  <div><div class="t" data-t="axes"></div><div class="grid" style="grid-template-columns:repeat(3,46px)">
+   <button class="m" data-m="X-">X−</button><button class="m" data-m="Y+">Y+</button><button class="m" data-m="Z+">Z+</button>
+   <button class="m" data-m="X+">X+</button><button class="m" data-m="Y-">Y−</button><button class="m" data-m="Z-">Z−</button></div></div>
+  <div><div class="t" data-t="spindle"></div><div class="grid" style="grid-template-columns:repeat(2,46px)">
+   <button class="m" data-m="Spindel M3" title="M3">↻</button><button class="m" data-m="Spindel M4" title="M4">↺</button>
+   <button class="m r" data-m="Spindel Halt">0</button><button class="m y" data-m="Kühlmittel" data-tt="coolant">💧</button></div></div>
+  <div><div class="t">NC</div><button class="m" data-m="NC-Start" style="width:64px">Start</button></div>
+  <div class="row" id="knobs"></div>
+ </div>
+</div>
+<div class="view">
+ <canvas id="m3d"></canvas>
+ <div id="pos"></div>
+ <div class="row" id="move"><span data-t="byhand"></span></div>
+ <div class="row"><span data-t="flip"></span><label><input type="checkbox" data-ax="0">X</label><label><input type="checkbox" data-ax="1">Y</label><label><input type="checkbox" data-ax="2">Z</label>
+  <button id="clr" data-t="clear"></button></div>
+</div>
+</div>
+<details><summary data-t="inputs"></summary><table id="inp"></table></details>
+<details><summary data-t="state"></summary><pre id="st"></pre></details>
+<script type="importmap">{"imports":{"three":"/static/three.module.min.js"}}</script>
+<script>
+const D=/*DATA*/null, $=id=>document.getElementById(id);
+const DE=navigator.language.toLowerCase().startsWith('de');
+const T=Object.fromEntries(Object.entries({
+ on:['Einschalten','Switch on'],off:['Ausschalten und speichern','Switch off and save'],
+ read:['Einschalten, Parameter neu einlesen','Switch on, read parameters again'],
+ readq:['Die Datei wird in einen leeren Speicher eingelesen. Programme und Werkzeuge im Emulator sind danach weg. Fortfahren?','The file is read into an empty memory. Programs and tools in the emulator are gone afterwards. Continue?'],
+ keysw:['Schlüssel','Key switch'],drives:['Antriebe','Drives'],axes:['Achsen','Axes'],spindle:['Spindel','Spindle'],
+ coolant:['Kühlmittel','Coolant'],byhand:['Achse von Hand:','Move by hand:'],flip:['Richtung umkehren:','Flip direction:'],
+ clear:['Spur löschen','Clear path'],inputs:['SPS-Eingänge','PLC inputs'],state:['Zustand','State'],
+ don:['ein','on'],doff:['aus','off'],mode_off:['ausgeschaltet','switched off'],mode_on:['läuft','running'],
+ mode_import:['Maschinenparameter werden eingelesen','reading the machine parameters'],mode_stopped:['angehalten','stopped'],
+ feed:['Vorschub %','Feed %'],rapid:['Eilgang?','Rapid?'],spin:['Spindel %','Spindle %'],
+ speed:['Tempo','speed'],scale:['Messsystem','Scales'],nc:['Steuerung','Control']
+}).map(([k,v])=>[k,v[DE?0:1]]));
+document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T[e.dataset.t]);
+document.querySelectorAll('[data-tt]').forEach(e=>e.title=T[e.dataset.tt]);
+let chain=Promise.resolve();                    // one after the other, keys must not overtake
+const post=(p,q)=>chain=chain.then(()=>fetch(p+'?'+new URLSearchParams(q),{method:'POST'}))
+ .then(async r=>{if(!r.ok)$('msg').textContent=await r.text()}).catch(()=>{});
+const press=n=>{post('/key',{name:n});const b=document.querySelector('[data-n="Shift"]');b.classList.toggle('on',n=='Shift'&&!b.classList.contains('on'))};
+const button=(parent,name,text,cls='k')=>{const b=document.createElement('button');b.className=cls;b.textContent=text;b.dataset.n=name;b.title=name;
+ b.onclick=()=>press(name);parent.appendChild(b);return b};
+const row=p=>{const d=document.createElement('div');d.className='row';p.appendChild(d);return d};
+for(let i=1;i<9;i++)button($('soft'),'Softkey '+i,'F'+i);
+[['%',';','/',',','[','(','7','8','9'],[...'ABCDEFG>456'],[...'HIJKLMN:123'],[...'OPQRSTU=-0.'],['Shift',...'VWXYZ*','Leer','Enter']]
+ .forEach(r=>{const d=row($('kbd'));r.forEach(n=>button(d,n,n=='Leer'?'␣':n,'k'+(n.length>1?' w':'')))});
+[['Anzeige','Programmlauf|Prog.lauf','Programmieren|Prog.'],['Info','Help','Mode'],['DIA','Grafik','Exit'],['Pos1','Cursor hoch|↑','Einfügen|Einf.'],['Cursor links|←','Cursor ab|↓','Cursor rechts|→'],['Löschen|Lösch.']]
+ .forEach(r=>{const d=row($('ed'));r.forEach(c=>{const [n,t]=c.split('|');button(d,n,t||n)})});
+// machine keys act while they are held; a short tap is stretched so the control sees it
+document.querySelectorAll('[data-m]').forEach(b=>{const name=b.dataset.m;let since=0;
+ b.title=b.title||name;
+ b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);since=Date.now();b.classList.add('on');post('/hold',{name,down:1})};
+ b.onpointerup=b.onpointercancel=()=>{if(!since)return;const wait=Math.max(0,600-(Date.now()-since));since=0;b.classList.remove('on');setTimeout(()=>post('/hold',{name,down:0}),wait)}});
+D.keySwitch.forEach(p=>{const b=document.createElement('button');b.className='m y';b.textContent=p;b.dataset.p=p;b.onclick=()=>post('/keyswitch',{pos:p});$('keysw').appendChild(b)});
+$('d0').onclick=()=>post('/drives',{on:0});$('d1').onclick=()=>post('/drives',{on:1});
+const knobs={};
+[[4,'feed'],[5,'rapid'],[6,'spin']].forEach(([col,t])=>{const values=D.switches[col].values,k=document.createElement('div');k.className='knob';
+ k.innerHTML='<div class="t"></div><div class="dial"><i></i></div><div class="v"></div>';k.firstChild.textContent=T[t];$('knobs').appendChild(k);
+ let pos=0;const dial=k.children[1];
+ knobs[col]=p=>{pos=p;k.lastChild.textContent=DE?values[p]:String(values[p]).replace('Stufe','Step');dial.firstChild.style.transform='rotate('+(-135+270*p/(values.length-1))+'deg)'};
+ const turn=d=>{const p=Math.max(0,Math.min(values.length-1,pos+d));if(p!=pos){knobs[col](p);post('/switch',{col,pos:p})}};
+ dial.onclick=e=>turn(e.offsetX<27?-1:1);dial.onwheel=e=>{e.preventDefault();turn(e.deltaY<0?1:-1)};knobs[col](D.switches[col].default)});
+(()=>{const h=$('inp').insertRow();h.insertCell();for(let b=15;b>=0;b--)h.insertCell().textContent=b;
+ D.inputWords.forEach(w=>{const r=$('inp').insertRow();r.insertCell().textContent='I'+w;
+  for(let b=15;b>=0;b--){const x=document.createElement('input');x.type='checkbox';x.id='i'+w+'_'+b;x.title='I'+w+'.'+b;
+   x.onchange=()=>post('/input',{word:w,bit:b,value:x.checked?1:0});r.insertCell().appendChild(x)}})})();
+const PC={Enter:'Enter',ArrowRight:'Cursor rechts',ArrowLeft:'Cursor links',ArrowUp:'Cursor hoch',ArrowDown:'Cursor ab',Home:'Pos1',Backspace:'Löschen',Delete:'Löschen',Insert:'Einfügen',' ':'Leer'};
+for(let i=1;i<9;i++)PC['F'+i]='Softkey '+i;
+document.addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName=='INPUT')return;
+ const n=PC[e.key]||(e.key.length==1&&e.key.toUpperCase() in D.names?e.key.toUpperCase():null);if(n){e.preventDefault();press(n)}});
+let mode='';
+$('power').onclick=()=>post('/power',{on:mode=='off'?1:0});
+$('read').textContent=T.read;$('read').onclick=()=>confirm(T.readq)&&post('/power',{on:1,import:1});
+async function look(){try{const j=await(await fetch('/status')).json();
+ mode=j.mode;$('power').textContent=mode=='off'?T.on:T.off;$('power').disabled=mode=='import';$('read').hidden=mode!='off'||!j.tape;$('read').title=j.tape||'';$('power').classList.toggle('live',mode=='on');
+ $('info').textContent='V'+j.version+(j.mod?' + Mod '+j.mod:'')+' · '+T['mode_'+mode]+(mode=='on'?' · '+T.speed+' '+Math.round(j.speed*100)+' %':'')+(j.serial?' · '+j.serial:'');
+ $('msg').textContent=mode=='import'?'':j.message;$('prog').hidden=mode!='import';$('prog').value=j.progress;
+ $('drv').textContent=j.drives?T.don:T.doff;
+ document.querySelectorAll('#keysw button').forEach(b=>b.style.outline=b.dataset.p==j.key_switch?'3px solid #fc6':'');
+ document.querySelector('[data-n="Shift"]').classList.toggle('on',j.shift);
+ for(const w in j.inputs||{}){const v=parseInt(j.inputs[w],16);for(let b=0;b<16;b++)$('i'+w+'_'+b).checked=!!(v>>b&1)}
+ for(const c in j.switches)knobs[c](j.switches[c]);
+ $('st').textContent=JSON.stringify(j,null,1);
+ const im=new Image();im.onload=()=>$('scr').src=im.src;im.src='/screen.png?'+Date.now();
+}catch(e){$('info').textContent='–'}setTimeout(look,500)}
+look();
+</script>
+<script type="module">
+import {createMachine} from '/static/machine3d.js';
+const $=id=>document.getElementById(id);
+let m=null;try{m=createMachine($('m3d'))}catch(e){$('m3d').hidden=true}      // no WebGL: only the numbers
+document.querySelectorAll('[data-ax]').forEach(x=>x.onchange=()=>m&&m.setSign(+x.dataset.ax,x.checked?-1:1));
+$('clr').onclick=()=>m&&m.clearTrail();
+['X','Y','Z'].forEach((a,k)=>[-1,-0.1,0.1,1].forEach(mm=>{const b=document.createElement('button');b.textContent=a+(mm>0?'+':'−')+Math.abs(mm);b.onclick=()=>post('/axis',{k,mm});$('move').appendChild(b)}));
+const f=(t,v)=>t.padEnd(10)+['X','Y','Z'].map((a,k)=>'  '+a+' '+(v?v[k].toFixed(3).padStart(9):'        –')).join('');
+async function look(){try{const j=await(await fetch('/machine')).json();
+ if(m)m.update({axes:j.axes,spindle:j.spindle,spindle_dir:j.direction,coolant:j.coolant});
+ $('pos').textContent=f(T.scale,j.axes)+'\n'+f(T.nc,j.nc)}catch(e){}setTimeout(look,150)}
+look();
+</script></body></html>

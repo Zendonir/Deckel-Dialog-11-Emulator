@@ -1,0 +1,4 @@
+NPC SPS-Prozessor / PLC processor (Z8002)
+Chip D12, IC12, 32 KiB
+EPROM-Dump hier ablegen, Dateiname beliebig.
+Put the EPROM dump here, any file name.

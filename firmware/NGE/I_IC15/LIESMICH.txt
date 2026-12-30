@@ -1,0 +1,4 @@
+NGE Grafik / graphics (68000)
+Chip I, IC15, 64 KiB
+EPROM-Dump hier ablegen, Dateiname beliebig.
+Put the EPROM dump here, any file name.

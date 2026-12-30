@@ -1,0 +1,4 @@
+NBP Bedienpult / operator panel (6809)
+Chip IC10, 16 KiB
+EPROM-Dump hier ablegen, Dateiname beliebig.
+Put the EPROM dump here, any file name.

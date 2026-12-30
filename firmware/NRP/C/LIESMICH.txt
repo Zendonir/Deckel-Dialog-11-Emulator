@@ -1,0 +1,4 @@
+NRP Regelung / axis control (68000)
+Chip C, 64 KiB (nur / only V4.274B)
+EPROM-Dump hier ablegen, Dateiname beliebig.
+Put the EPROM dump here, any file name.

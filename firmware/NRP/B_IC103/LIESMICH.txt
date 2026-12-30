@@ -1,0 +1,4 @@
+NRP Regelung / axis control (68000)
+Chip B, IC103, 64 KiB
+EPROM-Dump hier ablegen, Dateiname beliebig.
+Put the EPROM dump here, any file name.

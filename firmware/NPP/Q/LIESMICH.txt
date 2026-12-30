@@ -1,0 +1,4 @@
+NPP Hauptprozessor / main processor (68020)
+Chip Q, 128 KiB (nur / only V4.274B)
+EPROM-Dump hier ablegen, Dateiname beliebig.
+Put the EPROM dump here, any file name.

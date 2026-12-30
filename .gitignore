@@ -1,0 +1,21 @@
+# Never commit firmware, machine data or saved states.
+/firmware/**
+!/firmware/*/
+!/firmware/*/*/
+!/firmware/**/LIESMICH.txt
+/machine/*
+!/machine/LIESMICH.md
+/data/
+/build/
+*.bin
+*.BIN
+*.tap
+*.TAP
+*.cmos*
+
+# built on the own computer
+/native/lib/*
+!/native/lib/d11native-windows-x86_64.dll
+!/native/lib/d11native-windows-x86_64.id
+__pycache__/
+*.pyc
