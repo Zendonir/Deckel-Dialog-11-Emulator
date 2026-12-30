@@ -7,10 +7,11 @@ import io
 import json
 import os
 import re
+import sys
 import zipfile
 
 from . import firmware as F
-from . import mod_package
+from . import com_driver, mod_package, usb_com
 from .state import DATA
 
 DEFAULTS = {'version': None, 'npm': None, 'mods': [], 'serial': '', 'baud': 9600}
@@ -46,11 +47,19 @@ def change(**new):
         raise ValueError('Baud: 50 - 115200')
     s['mods'] = [m for m in s['mods'] if m in mods()]
     s['serial'] = str(s['serial']).strip()
+    if s['serial'].lower() != 'com':
+        usb_com.unplug()
     DATA.mkdir(parents=True, exist_ok=True)
     new_file = SETTINGS.with_suffix('.new')
     new_file.write_text(json.dumps(s, indent=1), encoding='utf-8')
     os.replace(new_file, SETTINGS)
     return s
+
+
+def use_com_port():
+    """Installs the driver if needed (may take minutes) and switches the own COM port on."""
+    com_driver.install()
+    change(serial='com')
 
 
 def mods():
@@ -163,4 +172,4 @@ def overview():
         notes.append(str(e))
     return dict(versions={v: F.missing_text(F.missing(found, v, settings()['npm'])) for v in F.VERSIONS},
                 npm_sets=F.npm_sets(found), notes=notes, tape=t and t.name, mods=mods(), settings=settings(),
-                folder=str(F.ROOT))
+                folder=str(F.ROOT), windows=sys.platform == 'win32', com=usb_com.available(), com_name=usb_com.Line.server and usb_com.com_name())

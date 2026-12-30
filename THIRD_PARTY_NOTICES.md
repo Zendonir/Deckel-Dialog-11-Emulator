@@ -9,6 +9,8 @@ licence. The repository contains no firmware and no documents of the makers of t
 | Z8000 core from MAME, Juergen Buchmueller, Ernesto Corvi; stand-alone version https://github.com/tpaxia/z8000_emu (commit 5d53fe8) | `native/z8000/z8000*.cpp`, `native/z8000/z8000/` | BSD-3-Clause |
 | three.js r170 with OrbitControls, Three.js Authors | `d11/web/static/three.module.min.js`, `OrbitControls.js` | MIT |
 | Python 3.13, Python Software Foundation, unchanged parts of the package from nuget.org | only in the Windows setup, folder `python` | PSF-2.0 and the licences listed in `python/LICENSE.txt` |
+| SerialLoom, Rahul Pachpind, https://github.com/RahulP5/SerialLoom: USB descriptors, layout of the driver request and the handling of open/close | rewritten in Python in `d11/usb_com.py` | MIT |
+| usbip-win2 0.9.8.1, Vadym Hrynchyshyn, https://github.com/vadimgrn/usbip-win2 | not included; `d11/com_driver.py` loads the unchanged setup from there on request | BSD-2-Clause |
 | GCC and MinGW-w64 runtime, linked into the Windows DLL | `native/lib/d11native-windows-x86_64.dll` | GPL-3.0 with GCC Runtime Library Exception; MinGW-w64 runtime and winpthreads (MIT and similar) |
 
 Changes:
@@ -466,4 +468,30 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
+```
+
+## SerialLoom
+
+```
+MIT License
+
+Copyright (c) 2026 Rahul Pachpind
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```

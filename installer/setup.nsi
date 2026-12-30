@@ -2,7 +2,7 @@
 ; For the current user, without administrator rights:
 ;   program  %LOCALAPPDATA%\Programs\Dialog 11 Emulator   (with its own Python)
 ;   data     %LOCALAPPDATA%\Dialog 11 Emulator            (stays at an update)
-; Silent: /S, /DESKTOP=0 without the icon on the desktop.
+; Silent: /S, /DESKTOP=0 without the icon on the desktop, /COM=1 with the COM port (asks for administrator rights).
 
 Unicode true
 SetCompressor /SOLID lzma
@@ -55,11 +55,15 @@ VIAddVersionKey /LANG=0 LegalCopyright "MIT License"
   LangString ${name} ${LANG_GERMAN} "${de}"
   LangString ${name} ${LANG_ENGLISH} "${en}"
 !macroend
-!insertmacro Text T_WELCOME "Installiert den Emulator der Steuerung Dialog 11 mit allem, was er braucht. Administratorrechte sind nicht nötig.$\r$\n$\r$\nFirmware ist nicht enthalten. Bereithalten: die EPROM-Inhalte der eigenen Steuerung und, falls vorhanden, die Parameterdatei (.TAP) der Maschine.$\r$\n$\r$\nEine vorhandene Installation wird aktualisiert, die Daten bleiben erhalten." "Installs the emulator of the Dialog 11 control with everything it needs. No administrator rights required.$\r$\n$\r$\nFirmware is not included. Have ready: the EPROM dumps of your own control and, if you have it, the parameter file (.TAP) of the machine.$\r$\n$\r$\nAn existing installation is updated, the data is kept."
+!insertmacro Text T_WELCOME "Installiert den Emulator der Steuerung Dialog 11 mit allem, was er braucht. Administratorrechte braucht nur der COM-Port für andere Programme; er wird dabei aus dem Internet geladen.$\r$\n$\r$\nFirmware ist nicht enthalten. Bereithalten: die EPROM-Inhalte der eigenen Steuerung und, falls vorhanden, die Parameterdatei (.TAP) der Maschine.$\r$\n$\r$\nEine vorhandene Installation wird aktualisiert, die Daten bleiben erhalten." "Installs the emulator of the Dialog 11 control with everything it needs. Only the COM port for other programs needs administrator rights; it is loaded from the internet.$\r$\n$\r$\nFirmware is not included. Have ready: the EPROM dumps of your own control and, if you have it, the parameter file (.TAP) of the machine.$\r$\n$\r$\nAn existing installation is updated, the data is kept."
 !insertmacro Text T_FINISH "Nach dem Start öffnet sich der Browser. Dort die EPROM-Dateien und die Parameterdatei auf das Feld $\"Einrichten$\" ziehen, dann einschalten.$\r$\n$\r$\nBeenden: im Browser ausschalten, dann das schwarze Fenster schließen." "The browser opens after the start. Drop the EPROM files and the parameter file on the $\"Set up$\" field there, then switch on.$\r$\n$\r$\nTo end: switch off in the browser, then close the black window."
 !insertmacro Text T_RUN "Emulator starten" "Start the emulator"
 !insertmacro Text N_MAIN "Emulator (nötig)" "Emulator (required)"
 !insertmacro Text N_DESKTOP "Symbol auf dem Desktop" "Icon on the desktop"
+!insertmacro Text N_COM "COM-Port für andere Programme" "COM port for other programs"
+!insertmacro Text D_COM "Lädt den USB-Treiber usbip-win2 (26 MB). Windows fragt nach Administratorrechten ..." "Loading the USB driver usbip-win2 (26 MB). Windows asks for administrator rights ..."
+!insertmacro Text E_COM "Der COM-Port wurde nicht eingerichtet. Der Emulator läuft auch ohne; nachholen im Browser unter $\"Einrichten$\"." "The COM port was not set up. The emulator works without it; try again in the browser under $\"Set up$\"."
+!insertmacro Text U_COM "Auch den USB-Treiber des COM-Ports (USBip) entfernen? Nein, wenn ein anderes Programm ihn benutzt." "Remove the USB driver of the COM port (USBip) too? No, if another program uses it."
 !insertmacro Text E_OPEN "Der Emulator läuft noch. Bitte sein Fenster schließen, dann wiederholen." "The emulator is still running. Please close its window, then retry."
 !insertmacro Text E_WIN "Nötig ist Windows 10 oder neuer, 64 Bit." "Windows 10 or newer, 64 bit, is required."
 !insertmacro Text S_DATA "Datenordner" "Data folder"
@@ -133,6 +137,27 @@ Section "$(N_DESKTOP)" SecDesktop
   CreateShortcut "$DESKTOP\${NAME}.lnk" "$INSTDIR\python\python.exe" "-m d11" "$INSTDIR\emulator.ico"
 SectionEnd
 
+Section "$(N_COM)" SecCom
+  SetOutPath "$INSTDIR"
+  DetailPrint "$(D_COM)"
+  nsExec::ExecToLog '"$INSTDIR\python\python.exe" -m d11 driver'
+  Pop $0
+  ${If} $0 != 0
+    MessageBox MB_OK|MB_ICONEXCLAMATION "$(E_COM)" /SD IDOK
+  ${EndIf}
+SectionEnd
+
+Section "-Note"                                   ; an update does not ask for the COM port again
+  ${If} ${SectionIsSelected} ${SecCom}
+    WriteRegDWORD HKCU "${KEY}" ComPort 1
+  ${Else}
+    ReadRegDWORD $0 HKCU "${KEY}" ComPort
+    ${If} $0 == ""
+      WriteRegDWORD HKCU "${KEY}" ComPort 0
+    ${EndIf}
+  ${EndIf}
+SectionEnd
+
 Function Start
   SetOutPath "$INSTDIR"
   ExecShell "" "$SMPROGRAMS\${NAME}\${NAME}.lnk"
@@ -152,7 +177,17 @@ Function .onInit
   ${AndIfNot} ${FileExists} "$DESKTOP\${NAME}.lnk"
     !insertmacro UnselectSection ${SecDesktop}    ; an update does not put the icon back
   ${EndIf}
+  ReadRegDWORD $0 HKCU "${KEY}" ComPort
+  ${If} $0 != ""
+  ${OrIf} ${Silent}
+    !insertmacro UnselectSection ${SecCom}
+  ${EndIf}
   ${GetParameters} $9
+  ClearErrors
+  ${GetOptions} $9 "/COM=" $1
+  ${If} $1 == 1
+    !insertmacro SelectSection ${SecCom}
+  ${EndIf}
   ClearErrors
   ${GetOptions} $9 "/DESKTOP=" $1
   ${IfNot} ${Errors}
@@ -174,7 +209,18 @@ Section "Uninstall"
   RMDir "$INSTDIR"
   RMDir /r "$SMPROGRAMS\${NAME}"
   Delete "$DESKTOP\${NAME}.lnk"
+  ReadRegDWORD $0 HKCU "${KEY}" ComPort
   DeleteRegKey HKCU "${KEY}"
+  SetRegView 64
+  ReadRegStr $1 HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\{199505b0-b93d-4521-a8c7-897818e0205a}_is1" UninstallString
+  SetRegView lastused
+  ${If} $0 == 1
+  ${AndIf} $1 != ""
+    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(U_COM)" /SD IDNO IDNO nodriver
+      StrCpy $1 $1 -1 1                           ; without the quotation marks
+      ExecShellWait "runas" "$1" "/SILENT /NORESTART"
+    nodriver:
+  ${EndIf}
   MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "$(U_DATA)$\r$\n$LOCALAPPDATA\${NAME}" /SD IDNO IDNO keep
     RMDir /r "$LOCALAPPDATA\${NAME}\firmware"
     RMDir /r "$LOCALAPPDATA\${NAME}\machine"

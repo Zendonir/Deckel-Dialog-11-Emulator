@@ -37,19 +37,22 @@ details{margin-top:12px}pre{color:#9c9;white-space:pre-wrap;font-size:11px;max-w
 #setup h2{font-size:16px;margin:0 0 8px}#setup h3{font-size:13px;margin:16px 0 4px;color:#9cf}
 #drop{border:2px dashed #667;border-radius:10px;padding:26px;text-align:center;cursor:pointer}#drop.over{border-color:#9f9;background:#1f2a1f}
 #setup input,#setup select{background:#2b2e33;color:#eee;border:1px solid #555;border-radius:4px;padding:4px}
-#setup button{padding:5px 12px}#setup a{color:#9cf}.ok{color:#8f8}.bad{color:#fa8}#log{max-height:180px;overflow:auto;margin-top:8px}
+#setup button{padding:5px 12px}#setupbody[inert]{opacity:.45}#setup a{color:#9cf}.ok{color:#8f8}.bad{color:#fa8}#log{max-height:180px;overflow:auto;margin-top:8px}
 </style></head><body>
 <div id="bar"><button id="power"></button><button id="read" hidden></button><button id="cfg" data-t="s_open"></button><span id="info"></span><progress id="prog" max="1" hidden></progress><span id="msg"></span></div>
 <div id="setup" hidden>
  <h2 data-t="s_title"></h2>
+ <p id="offfirst" class="bad" data-t="s_offfirst" hidden></p><div id="setupbody">
  <div id="drop" data-t="s_drop"></div><input type="file" id="pick" multiple hidden>
  <div id="log"></div>
  <h3>Firmware</h3><div id="fw"></div>
  <h3 data-t="s_tape"></h3><div id="tape"></div>
  <h3>Mods</h3><div id="mods"></div>
  <h3 data-t="s_serial"></h3>
- <div><input id="ser" size="12"> <select id="baud"></select> <button id="serok" data-t="s_save"></button> <span id="serhint"></span></div>
- <p id="folder" style="color:#999"></p>
+ <div id="com"></div>
+ <div><span data-t="s_pace"></span> <select id="baud"></select></div>
+ <details><summary data-t="s_other"></summary><input id="ser" size="12"> <button id="serok" data-t="s_save"></button> <span data-t="s_hint"></span></details>
+ <p id="folder" style="color:#999"></p></div>
 </div>
 <div class="wrap">
 <div class="cab">
@@ -98,8 +101,12 @@ const T=Object.fromEntries(Object.entries({
  s_use:['Stand','Version'],s_offfirst:['Zum Einrichten zuerst ausschalten.','Switch off first.'],s_folder:['Alles liegt in: ','Everything is kept in: '],
  s_unknown:['unbekannter Inhalt, welcher Chip?','unknown content, which chip?'],s_known:['schon vorhanden','already there'],s_new:['übernommen','taken over'],
  s_err:['nicht übernommen','not taken over'],s_fixed:['Beim Start fest vorgegeben: ','Fixed at the start: '],
- s_hint:['leer = aus · Windows: COM-Nummer eines virtuellen Port-Paares, z. B. COM20 (Paar anlegen mit <a href="https://github.com/RahulP5/SerialLoom/releases" target="_blank" rel="noopener">SerialLoom</a>), das andere Programm nimmt den zweiten Port · Linux: pty · TCP: Port-Nummer, z. B. 8124',
-  'empty = off · Windows: COM number of a virtual port pair, e.g. COM20 (make a pair with <a href="https://github.com/RahulP5/SerialLoom/releases" target="_blank" rel="noopener">SerialLoom</a>), the other program uses the second port · Linux: pty · TCP: port number, e.g. 8124'],
+ s_hint:['leer = aus · COM-Nummer eines vorhandenen virtuellen Paares · Linux: pty · TCP: Port-Nummer, z. B. 8124',
+  'empty = off · COM number of an existing virtual pair · Linux: pty · TCP: port number, e.g. 8124'],
+ s_other:['Anderer Anschluss','Other connection'],s_pace:['Tempo','Speed'],s_com:['Eigener COM-Port','Own COM port'],
+ s_comnum:['im anderen Programm öffnen: ','open in the other program: '],s_comlater:['Die COM-Nummer steht nach dem Einschalten oben in der Zeile.','The COM number is shown in the line at the top after switching on.'],
+ s_driver:['COM-Port einrichten','Set up COM port'],s_driverhint:['Lädt einmalig den USB-Treiber usbip-win2 (26 MB). Windows fragt nach Administratorrechten; USB-Geräte können dabei kurz aussetzen.','Loads the USB driver usbip-win2 once (26 MB). Windows asks for administrator rights; USB devices may drop out briefly.'],
+ s_wait:['Treiber wird geladen und installiert …','Loading and installing the driver …'],
  keysw:['Schlüssel','Key switch'],drives:['Antriebe','Drives'],axes:['Achsen','Axes'],spindle:['Spindel','Spindle'],
  coolant:['Kühlmittel','Coolant'],byhand:['Achse von Hand:','Move by hand:'],flip:['Richtung umkehren:','Flip direction:'],
  clear:['Spur löschen','Clear path'],inputs:['SPS-Eingänge','PLC inputs'],state:['Zustand','State'],
@@ -151,8 +158,7 @@ const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.te
 const act=(text,f)=>{const b=el('button',text);b.onclick=f;return b};
 const save=q=>post('/settings',q).then(showSetup);
 [300,600,1200,2400,4800,9600,19200,38400,57600].forEach(b=>$('baud').add(new Option(b+' Baud',b)));
-$('serhint').innerHTML=T.s_hint;
-$('serok').onclick=()=>save({serial:$('ser').value,baud:$('baud').value});
+$('serok').onclick=()=>save({serial:$('ser').value});$('baud').onchange=()=>save({baud:$('baud').value});
 $('cfg').onclick=()=>{setupOpen=$('setup').hidden;$('setup').hidden=!setupOpen;if(setupOpen)showSetup()};
 async function showSetup(){const s=await(await fetch('/setup')).json();
  $('fw').replaceChildren();
@@ -166,7 +172,11 @@ async function showSetup(){const s=await(await fetch('/setup')).json();
  s.mods.forEach(m=>{const l=el('label'),x=el('input');x.type='checkbox';x.checked=s.settings.mods.includes(m);
   x.onchange=()=>save({mods:s.mods.filter(n=>n==m?x.checked:s.settings.mods.includes(n)).join('|')});l.append(x,' '+m+' ');
   const d=el('div');d.append(l,act(T.s_remove,()=>post('/remove',{mod:m}).then(showSetup)));$('mods').append(d)});
- $('ser').value=s.settings.serial;$('baud').value=s.settings.baud;
+ const own=s.settings.serial.toLowerCase()=='com';$('com').replaceChildren();
+ if(s.windows&&s.com){const l=el('label'),x=el('input');x.type='checkbox';x.checked=own;x.onchange=()=>save({serial:x.checked?'com':''});
+  l.append(x,' '+T.s_com+(own?' – '+(s.com_name?T.s_comnum+s.com_name:T.s_comlater):''));$('com').append(l)}
+ else if(s.windows){const b=act(T.s_driver,async()=>{b.disabled=true;$('com').append(el('div',T.s_wait));await post('/driver');showSetup()});$('com').append(b,' ',el('span',T.s_driverhint))}
+ $('ser').value=own?'':s.settings.serial;$('baud').value=s.settings.baud;
  $('folder').textContent=T.s_folder+s.folder+(Object.keys(s.fixed).length?' · '+T.s_fixed+JSON.stringify(s.fixed):'');
  if(s.problem&&Object.values(s.versions).some(x=>!x))$('fw').append(el('div',s.problem,'bad'));
  return s}
@@ -191,7 +201,8 @@ $('power').onclick=()=>{if(mode=='off')hideSetup();post('/power',{on:mode=='off'
 const hideSetup=()=>{setupOpen=false;$('setup').hidden=true};
 $('read').textContent=T.read;$('read').onclick=()=>confirm(T.readq)&&(hideSetup(),post('/power',{on:1,import:1}));
 async function look(){try{const j=await(await fetch('/status')).json();
- mode=j.mode;$('power').textContent=mode=='off'?T.on:T.off;$('power').disabled=mode=='import'||mode=='off'&&!j.ready;if(setupOpen===null&&!j.ready){setupOpen=true;$('setup').hidden=false;showSetup()}$('read').hidden=mode!='off'||!j.tape||!j.ready;$('read').title=j.tape||'';$('power').classList.toggle('live',mode=='on');
+ if(mode!='off'&&j.mode=='off'&&setupOpen)showSetup();
+ mode=j.mode;$('offfirst').hidden=mode=='off';$('setupbody').inert=mode!='off';$('power').textContent=mode=='off'?T.on:T.off;$('power').disabled=mode=='import'||mode=='off'&&!j.ready;if(setupOpen===null&&!j.ready){setupOpen=true;$('setup').hidden=false;showSetup()}$('read').hidden=mode!='off'||!j.tape||!j.ready;$('read').title=j.tape||'';$('power').classList.toggle('live',mode=='on');
  $('info').textContent=(j.version?'V'+j.version+(j.mod?' + '+(j.mods.length?j.mods.map(m=>m.split(/[\\/]/).pop()).join(', '):'Mod'):'')+' · ':'')+T['mode_'+mode]+(mode=='on'?' · '+T.speed+' '+Math.round(j.speed*100)+' %':'')+(j.serial?' · '+j.serial:'');
  $('msg').textContent=mode=='import'?'':j.message;$('prog').hidden=mode!='import';$('prog').value=j.progress;
  $('drv').textContent=j.drives?T.don:T.doff;

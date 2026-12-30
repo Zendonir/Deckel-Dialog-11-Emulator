@@ -34,6 +34,14 @@ def web(a):
     webui.serve(emu, a.host, a.port, opened)
 
 
+def driver(a):
+    from . import setup
+    setup.prepare()
+    setup.use_com_port()
+    print('COM-Port bereit / COM port ready')
+    return 0
+
+
 def scan(a):
     found, notes = F.scan()
     for (version, npm, board, chip), p in sorted(found.items(), key=lambda x: (x[0][2], x[0][3], str(x[0][0]))):
@@ -93,10 +101,12 @@ def main(argv=None):
     p.add_argument('--port', type=int, default=8011)
     p.add_argument('--no-browser', action='store_true', help='Browser nicht öffnen')
     p.add_argument('--serial', metavar='ANSCHLUSS', help='serielle Schnittstelle "Gerät 1" für andere Programme: '
-                   'pty (Linux), COM<n> (Windows, virtuelles Paar) oder TCP-Port')
+                   'com (Windows, eigener COM-Port), COM<n> (Windows, virtuelles Paar), pty (Linux) oder TCP-Port')
     p.add_argument('--baud', type=int, help='Tempo zu --serial (Vorgabe 9600)')
     p.add_argument('--fast', action='store_true', help='schneller als die Maschine laufen, wenn der PC es kann')
     p.set_defaults(run=web)
+    p = sub.add_parser('driver', help='Windows: Treiber für den eigenen COM-Port installieren und einschalten')
+    p.set_defaults(run=driver)
     p = sub.add_parser('scan', help='zeigt, welche EPROMs erkannt sind und was fehlt')
     p.set_defaults(run=scan)
     p = sub.add_parser('import', parents=[common], help='Maschinenparameter (.TAP) neu einlesen')

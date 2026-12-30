@@ -22,6 +22,7 @@ Emulator of the Dialog 11 CNC control. Python standard library only plus one nat
 | `d11/machine.py` | key switch, drives, axes, spindle, gearbox; `boot()`, `Run`, `import_tape()` |
 | `d11/lab.py` | operating helpers for scripts |
 | `d11/setup.py` | sorts uploaded files (EPROMs, `.TAP`, mods), settings in `data/settings.json` |
+| `d11/usb_com.py`, `com_driver.py` | own COM port on Windows: USB serial adapter in software, driver usbip-win2 |
 | `installer/` | Windows setup: `python installer/build.py` (NSIS), result in `build/` |
 | `d11/webui.py`, `web/` | browser interface and HTTP interface |
 | `d11/serial_port.py` | serial port "device 1" as virtual serial port, COM port or TCP |

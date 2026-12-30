@@ -11,7 +11,8 @@ HTTP interface (GET: /screen.png, /status, /machine, /keys):
     POST /power?on=1|0   [&import=1]                     on / off (off saves the CMOS); import: read the .TAP again
 Set-up, only while the control is off (GET /setup shows the state):
     POST /upload?name=x.bin   [&board=NPM&chip=IC1]      body = EPROM dump, .TAP or ZIP; answers what it was
-    POST /settings?version=7.07&npm=&mods=a.zip|b.zip&serial=COM10&baud=9600       any of them
+    POST /settings?version=7.07&npm=&mods=a.zip|b.zip&serial=com&baud=9600       any of them
+    POST /driver                                         Windows: driver for the own COM port, then serial=com
     POST /remove?tape=1 | mod=a.zip
 """
 import json
@@ -140,6 +141,11 @@ class Emulator:
             result = action()
             self.reload()
             return result
+
+    def use_com_port(self):
+        self.configure(lambda: None)             # only while off; the driver setup itself must not block the page
+        setup.com_driver.install()
+        self.configure(lambda: setup.change(serial='com'))
 
     def _loop(self, s, r):
         start, first = time.monotonic(), s.slice
@@ -293,6 +299,7 @@ def handler(emu):
         '/axis': lambda q: emu.move_axis(int(q['k']), float(q['mm'])),
         '/settings': lambda q: emu.configure(lambda: setup.change(**new_settings(q))),
         '/remove': lambda q: emu.configure(lambda: setup.remove_mod(q['mod']) if 'mod' in q else setup.remove_tape()),
+        '/driver': lambda q: emu.use_com_port(),
         '/power': lambda q: emu.power(q['on'] == '1', q.get('import') == '1'),
     }
 
@@ -359,6 +366,8 @@ def handler(emu):
                 if u.path not in actions:
                     return self.send(404)
                 actions[u.path](q)
+            except OSError as e:
+                return self.send(400, str(e))
             except (KeyError, ValueError) as e:
                 return self.send(400, str(e.args[0]) if e.args else 'error')
             self.send(204)

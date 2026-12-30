@@ -1,5 +1,6 @@
 """The serial port "device 1" of the control, connected to programs on this computer.
 
+    com          Windows: a COM port of its own (usb_com.py), needs the driver of com_driver.py
     pty          Linux, macOS: a virtual serial port, the name is data/serial
     COM10        Windows: one end of a virtual port pair (for example SerialLoom);
                  the other program opens the other end
@@ -12,7 +13,7 @@ import os
 import socket
 import sys
 
-from . import state
+from . import state, usb_com
 from .system import SLICE_SECONDS
 
 
@@ -141,13 +142,15 @@ class WindowsCom:
 def open_line(name, baud):
     if str(name).isdigit():
         return Tcp(int(name))
+    if name.lower() == 'com':
+        return usb_com.Line()
     if name.lower() == 'pty':
         if sys.platform == 'win32':
             raise ValueError('pty: nur Linux/macOS; unter Windows den COM-Anschluss eines virtuellen Paares angeben')
         return Pty()
     if name.upper().startswith('COM') and sys.platform == 'win32':
         return WindowsCom(name.upper(), baud)
-    raise ValueError(f'--serial {name}: pty, COM<n> (Windows) oder TCP-Port')
+    raise ValueError(f'--serial {name}: com oder COM<n> (Windows), pty (Linux) oder TCP-Port')
 
 
 class SerialPort:
@@ -156,7 +159,6 @@ class SerialPort:
 
     def __init__(self, system, name, baud=9600):
         self.line = open_line(name, baud)
-        self.name = self.line.name
         self.channel = system.nsi.duart1.a
         self.gap = 10 / baud / SLICE_SECONDS             # slices per character
         self.due = 0.0
@@ -164,6 +166,10 @@ class SerialPort:
         self.channel.sink = self.outbox.append
         self.channel.tx_char_time_override = 10 / baud
         self.looked = -1
+
+    @property
+    def name(self):
+        return self.line.name
 
     def service(self, system):
         now = system.slice

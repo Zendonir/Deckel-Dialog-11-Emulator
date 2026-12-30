@@ -2,13 +2,14 @@
 import io
 import os
 import socket
+import struct
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 
 from d11 import firmware as F
-from d11 import keymap, mod_check, mod_package, screen, serial_port, setup, state
+from d11 import keymap, mod_check, mod_package, screen, serial_port, setup, state, usb_com
 from d11.chips.hd63484 import HD63484
 from d11.chips.mc6840 import MC6840
 from d11.chips.mc68681 import MC68681, baud_rate
@@ -16,6 +17,83 @@ from d11.chips.mc68901 import MC68901
 from d11.chips.z8036 import Z8036, Z8036Bus
 from d11.cpu68k import CPU_68000, CPU_68020, Board, Registers
 from d11.nbp import NBP
+
+
+class UsbHost:
+    """The host side of USB/IP, as the Windows driver does it."""
+
+    def __init__(self, port):
+        self.socket = socket.create_connection(('127.0.0.1', port), 5)
+        self.stream, self.number = self.socket.makefile('rb'), 0
+        self.socket.sendall(struct.pack('>HHI32s', 0x111, 0x8003, 0, usb_com.BUSID.encode()))
+        self.device = self.stream.read(320)
+
+    def submit(self, endpoint, inward, length=0, data=b'', request=bytes(8)):
+        self.number += 1
+        self.socket.sendall(struct.pack('>5IIiiiI8s', 1, self.number, 0x10001, inward, endpoint, 0,
+                                        length or len(data), 0, 0, 0, request) + data)
+        return self.number
+
+    def answer(self, inward=True):
+        head = struct.unpack('>5Iii', self.stream.read(28))
+        self.stream.read(20)
+        return head[0], head[1], head[5], self.stream.read(head[6]) if inward and head[0] == 3 else b''
+
+    def control(self, kind, code, value=0, length=0, data=b''):
+        self.submit(0, kind >> 7, length, data, struct.pack('<BBHHH', kind, code, value, 0, length or len(data)))
+        return self.answer(kind >> 7)[2:]
+
+    def unlink(self, victim):
+        self.number += 1
+        self.socket.sendall(struct.pack('>6I24x', 2, self.number, 0x10001, 0, 0, victim))
+        return self.answer()[2]
+
+
+class ComPort(unittest.TestCase):
+    def test_usb_serial_adapter(self):
+        server = usb_com.Server()
+        self.addCleanup(server.close)
+        device = server.device
+        device.switch(True)
+        h = UsbHost(server.port)
+        self.addCleanup(h.socket.close)
+        self.assertEqual(h.device[2:8], bytes((0, 3, 0, 0, 0, 0)))
+        self.assertEqual(h.control(0x80, 6, 0x100, 64), (0, usb_com.DEVICE))
+        self.assertEqual(h.control(0x80, 6, 0x200, 9), (0, usb_com.CONFIG[:9]))
+        self.assertEqual(h.control(0x80, 6, 0x200, 255), (0, usb_com.CONFIG))
+        self.assertEqual(h.control(0x80, 6, 0x303, 255)[1][2:].decode('utf-16-le'), usb_com.SERIAL)
+        self.assertEqual(h.control(0x80, 6, 0x600, 10)[0], usb_com.STALL)
+        self.assertEqual(h.control(0, 9, 1), (0, b''))
+        line = struct.pack('<IBBB', 19200, 0, 0, 8)
+        self.assertEqual(h.control(0x21, 0x20, data=line), (0, b''))
+        self.assertEqual(h.control(0xa1, 0x21, length=7), (0, line))
+        device.write(b'lost')                                               # no program has the port open
+        notice = h.submit(3, 1, 16)
+        self.assertEqual(h.answer(), (3, notice, 0, bytes((0xa1, 0x20, 0, 0, 0, 0, 2, 0, 3, 0))))
+        notice, read = h.submit(3, 1, 16), h.submit(2, 1, 64)
+        self.assertEqual(h.unlink(read), usb_com.UNLINKED)
+        first = h.submit(2, 1, 4)
+        device_data = b'ABCDEF'
+        while not device.reads:
+            pass
+        device.write(device_data)
+        self.assertEqual(h.answer(), (3, first, 0, b'ABCD'))
+        self.assertEqual(h.unlink(first), 0)                                # crossed: the data comes again
+        again = h.submit(2, 1, 64)
+        self.assertEqual(h.answer(), (3, again, 0, b'ABCDEF'))
+        out = h.submit(1, 0, data=b'hello')
+        self.assertEqual(h.answer(False)[:3], (3, out, 0))
+        self.assertEqual(device.read(), b'hello')
+        h.unlink(notice)                                                    # the program closes the port
+        self.assertFalse(device.open)
+
+    def test_request_to_the_windows_driver(self):
+        old, new = usb_com.plug_request(1234, True), usb_com.plug_request(1234, False)
+        self.assertEqual((len(old), len(new)), (1124, 1120))
+        for r in (old, new):
+            self.assertEqual(struct.unpack('<I', r[:4])[0], len(r))
+            self.assertEqual((r.index(b'1-1'), r.index(b'1234'), r.index(b'127.0.0.1')), (12, 44, 76))
+        self.assertEqual((old[1120], new[1117]), (1, 1))
 
 
 class Processors(unittest.TestCase):

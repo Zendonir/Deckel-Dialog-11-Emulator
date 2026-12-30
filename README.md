@@ -11,8 +11,8 @@ Steuerung oder der Maschine und nicht mit ihnen verbunden; Namen dienen nur der 
 ## Starten
 
 **Windows:** Den [Installer](https://github.com/Zendonir/Deckel-Dialog-11-Emulator/raw/main/download/Dialog-11-Emulator_Setup.exe)
-laden und ausführen (Windows 10/11, 64 Bit). Er bringt alles mit, auch Python, und braucht keine Administratorrechte.
-Er ist nicht signiert; meldet sich Windows SmartScreen, auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken.
+laden und ausführen (Windows 10/11, 64 Bit). Er bringt alles mit, auch Python, und fragt nur für den COM-Port
+nach Administratorrechten. Er ist nicht signiert; meldet sich Windows SmartScreen, auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken.
 Geprüft ist er bisher nur unter Wine, nicht auf einem echten Windows-PC.
 
 **Linux:** Repository laden, `./start.sh` ausführen. Nötig sind Python ab 3.9 und für den ersten Start ein C++-Compiler
@@ -74,10 +74,12 @@ Damit sprechen andere Programme mit der Steuerung im Emulator wie mit der Maschi
 
 Unter **Einrichten** eintragen, oder beim Start mit `--serial`:
 
-- **Windows:** Ein virtuelles Port-Paar anlegen, zum Beispiel mit
-  [SerialLoom](https://github.com/RahulP5/SerialLoom/releases) (kostenlos, MIT-Lizenz, eigenes Projekt). Beispiel mit
-  dem Paar COM20/COM21: `COM20` eintragen, das andere Programm öffnet COM21. Bei SerialLoom gibt es die Ports nur,
-  solange es läuft.
+- **Windows:** Der Installer richtet den COM-Port mit ein (Auswahl „COM-Port für andere Programme“), sonst **COM-Port
+  einrichten** klicken. Dabei wird einmal der von Microsoft signierte USB-Treiber
+  [usbip-win2](https://github.com/vadimgrn/usbip-win2) geladen; Windows fragt nach Administratorrechten. Danach
+  erscheint beim Einschalten ein COM-Port, seine Nummer steht oben in der Zeile. Das andere Programm öffnet genau
+  diesen Port. Er besteht, solange das Emulator-Fenster offen ist.
+  Geprüft ist der Port bisher mit dem USB-Treiber von Linux, noch nicht unter Windows.
 - **Linux:** `pty` eintragen, das andere Programm öffnet `data/serial`.
 - **Programme mit TCP:** eine Port-Nummer wie `8124` eintragen, das andere Programm verbindet sich mit `127.0.0.1`.
 
@@ -105,7 +107,7 @@ your own EPROMs runs on emulated processors and is operated in the browser.
 makers of the control or the machine; names are used for description only.
 
 **Windows:** download and run the [setup](https://github.com/Zendonir/Deckel-Dialog-11-Emulator/raw/main/download/Dialog-11-Emulator_Setup.exe). It
-brings everything, Python included, and needs no administrator rights. It is not signed; if SmartScreen appears, choose
+brings everything, Python included, and asks for administrator rights for the COM port only. It is not signed; if SmartScreen appears, choose
 "More info" and "Run anyway". So far it is tested with Wine only, not on a real Windows PC. **Linux:** `./start.sh` in the repository (Python 3.9 or newer, once `g++`).
 
 The browser opens with **Set up**: drop your EPROM dumps (ZIP is fine) and, if you have it, the parameter file of the
@@ -115,9 +117,9 @@ version; it is read automatically at the first start (some minutes).
 Wait for the screen (about 40 s of machine time), then switch the drives on with **I**. **Switch off and save** keeps
 programs, tools and parameters.
 
-Virtual COM port for other programs ("device 1"), under **Set up**: on Windows make a port pair, for example with
-[SerialLoom](https://github.com/RahulP5/SerialLoom/releases), enter one end (`COM20`) and open the other one in your
-program. Linux: `pty`, then open `data/serial`. TCP: a port number such as `8124`. For programs only, not for a cable to
+Virtual COM port for other programs ("device 1"): on Windows the setup installs it (or **Set up COM port** on the page;
+driver [usbip-win2](https://github.com/vadimgrn/usbip-win2), administrator rights once). After switching on, open the COM
+number shown at the top in your program. So far tested with the USB driver of Linux, not yet on Windows. Linux: `pty`, then open `data/serial`. TCP: a port number such as `8124`. For programs only, not for a cable to
 a machine.
 
 The boards are modelled from the behaviour of the firmware, not from schematics. A result in the emulator does not
