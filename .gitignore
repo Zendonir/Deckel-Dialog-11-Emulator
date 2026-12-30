@@ -6,6 +6,7 @@
 /machine/*
 !/machine/LIESMICH.md
 /data/
+/mods/
 /build/
 *.bin
 *.BIN

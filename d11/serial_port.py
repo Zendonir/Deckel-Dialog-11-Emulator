@@ -1,7 +1,7 @@
 """The serial port "device 1" of the control, connected to programs on this computer.
 
     pty          Linux, macOS: a virtual serial port, the name is data/serial
-    COM10        Windows: one end of a virtual port pair (for example com0com);
+    COM10        Windows: one end of a virtual port pair (for example SerialLoom);
                  the other program opens the other end
     8124         TCP connection on this computer
 

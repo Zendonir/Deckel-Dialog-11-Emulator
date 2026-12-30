@@ -8,10 +8,23 @@ a warning. The two versions are never mixed.
 """
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+
+def _home():
+    """Folder of firmware/, machine/ and data/: the repository, or for the version
+    installed by the setup a folder of the user. D11_HOME overrides both."""
+    program = Path(__file__).resolve().parents[1]
+    if os.environ.get('D11_HOME'):
+        return Path(os.environ['D11_HOME']).resolve()
+    if (program / 'installed.txt').exists() and os.environ.get('LOCALAPPDATA'):
+        return Path(os.environ['LOCALAPPDATA']) / 'Dialog 11 Emulator'
+    return program
+
+
+ROOT = _home()
 FIRMWARE = ROOT / 'firmware'
 VERSIONS = ('7.07', '4.274B')
 OWN = 'eigen'                                    # version label of unknown dumps

@@ -1,4 +1,5 @@
 """Tests that need no firmware."""
+import io
 import os
 import socket
 import tempfile
@@ -7,7 +8,7 @@ import zipfile
 from pathlib import Path
 
 from d11 import firmware as F
-from d11 import keymap, mod_check, mod_package, screen, serial_port, state
+from d11 import keymap, mod_check, mod_package, screen, serial_port, setup, state
 from d11.chips.hd63484 import HD63484
 from d11.chips.mc6840 import MC6840
 from d11.chips.mc68681 import MC68681, baud_rate
@@ -182,6 +183,50 @@ class Files(unittest.TestCase):
                          ['V7.07.cmos', 'V7.07.cmos.1', 'V7.07.cmos.2', 'V7.07.cmos.3'])
         fw.mod = 'abc'
         self.assertEqual(state.load(fw)[0], 5)                              # a new mod starts from the original
+
+    def test_setup_sorts_files(self):
+        for name, value in (('ROOT', self.dir), ('FIRMWARE', self.dir / 'firmware')):
+            self.addCleanup(setattr, F, name, getattr(F, name))
+            setattr(F, name, value)
+        for name, value in (('SETTINGS', self.dir / 'data/settings.json'), ('DATA', self.dir / 'data'),
+                            ('MACHINE', self.dir / 'machine'), ('MODS', self.dir / 'mods')):
+            self.addCleanup(setattr, setup, name, getattr(setup, name))
+            setattr(setup, name, value)
+        scan, F.scan = F.scan, lambda: scan(F.FIRMWARE)
+        self.addCleanup(setattr, F, 'scan', scan)
+        setup.prepare()
+        rom = bytes(range(128)) * 256
+        known = {F.sha256(rom): ['7.07', 'NPC', 'D12', None]}
+        ids, F.IDS = F.IDS, known
+        self.addCleanup(setattr, F, 'IDS', ids)
+        result = lambda *a: [x['result'] for x in setup.add(*a)]
+        pack = io.BytesIO()
+        with zipfile.ZipFile(pack, 'w') as z:
+            z.writestr('a/x.bin', rom), z.writestr('a/liesmich.txt', 'text'), z.writestr('a/y.bin', b'?' * 9)
+        self.assertEqual(result('alles.zip', pack.getvalue()), ['firmware', 'error'])
+        self.assertEqual(result('nochmal.bin', rom), ['known'])
+        self.assertTrue((F.FIRMWARE / 'NPC/D12_IC12/7.07.bin').is_file())
+        own = b'\1\2' * 0x4000
+        self.assertEqual(result('own.bin', own), ['unknown'])
+        self.assertEqual(result('own.bin', own[:-2], ('NPM', 'IC1')), ['error'])
+        self.assertEqual(result('own.bin', own, ('NPM', 'IC1')), ['firmware'])
+        self.assertEqual(result('own2.bin', own[::-1], ('NPM', 'IC1')), ['firmware'])
+        self.assertEqual(len(F.scan()[0]), 2)
+        self.assertEqual(result('..\\..\\a.tap', b'x') + result('/b.TAP', b'y'), ['tape', 'tape'])
+        self.assertEqual(setup.tape().name, 'b.TAP')
+        self.assertEqual(sorted(p.name for p in setup.MACHINE.iterdir()), ['a.tap.alt', 'b.TAP'])
+        mod = io.BytesIO()
+        with zipfile.ZipFile(mod, 'w') as z:
+            z.writestr('n.bin', b'new'), z.writestr('README.txt', f'SHA-256 new: {F.sha256(b"new")}\nSHA-256 original: {F.sha256(rom)}\n')
+        self.assertEqual(result('mod.zip', mod.getvalue()), ['mod'])
+        self.assertEqual(setup.settings()['mods'], ['mod.zip'])
+        setup.change(serial=' COM10 ', baud='19200')
+        setup.remove_mod('mod.zip')
+        s = setup.overview()
+        self.assertEqual((s['settings']['mods'], s['settings']['serial'], s['settings']['baud'], s['tape']),
+                         ([], 'COM10', 19200, 'b.TAP'))
+        with self.assertRaises(ValueError):
+            setup.change(baud=1)
 
     def test_folders_in_the_repository_are_complete(self):
         for b in F.BOARDS:

@@ -8,6 +8,7 @@ licence. The repository contains no firmware and no documents of the makers of t
 | Musashi 4.5, 680x0 core, Karl Stenerud | `native/m68k/m68k.h`, `m68kcpu.*`, `m68kconf.h`, `m68kdasm.c`, `m68kmake.c`, `m68k_in.c` | MIT |
 | Z8000 core from MAME, Juergen Buchmueller, Ernesto Corvi; stand-alone version https://github.com/tpaxia/z8000_emu (commit 5d53fe8) | `native/z8000/z8000*.cpp`, `native/z8000/z8000/` | BSD-3-Clause |
 | three.js r170 with OrbitControls, Three.js Authors | `d11/web/static/three.module.min.js`, `OrbitControls.js` | MIT |
+| Python 3.13, Python Software Foundation, unchanged parts of the package from nuget.org | only in the Windows setup, folder `python` | PSF-2.0 and the licences listed in `python/LICENSE.txt` |
 | GCC and MinGW-w64 runtime, linked into the Windows DLL | `native/lib/d11native-windows-x86_64.dll` | GPL-3.0 with GCC Runtime Library Exception; MinGW-w64 runtime and winpthreads (MIT and similar) |
 
 Changes:

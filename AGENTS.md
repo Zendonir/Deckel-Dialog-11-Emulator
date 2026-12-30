@@ -21,6 +21,8 @@ Emulator of the Dialog 11 CNC control. Python standard library only plus one nat
 | `d11/chips/` | peripheral chips |
 | `d11/machine.py` | key switch, drives, axes, spindle, gearbox; `boot()`, `Run`, `import_tape()` |
 | `d11/lab.py` | operating helpers for scripts |
+| `d11/setup.py` | sorts uploaded files (EPROMs, `.TAP`, mods), settings in `data/settings.json` |
+| `installer/` | Windows setup: `python installer/build.py` (NSIS), result in `build/` |
 | `d11/webui.py`, `web/` | browser interface and HTTP interface |
 | `d11/serial_port.py` | serial port "device 1" as virtual serial port, COM port or TCP |
 | `d11/mod_package.py`, `mod_check.py` | firmware mods: load, compare with the original |
@@ -65,7 +67,11 @@ curl -X POST 'http://127.0.0.1:8011/power?on=0'        # switch off and save
 
 All requests: top of `d11/webui.py`.
 
+Another folder for firmware, machine data and states: environment variable `D11_HOME`.
+
 ## Tests
 
 `python -m unittest discover -s tests` runs without firmware; the tests with firmware start on their own when
 `firmware/` is complete. After changes in `native/` also rebuild the DLL (`python native/build.py --windows`).
+
+New version: number in `d11/__init__.py`, build the setup, attach it to a GitHub release `v<number>`.

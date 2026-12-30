@@ -9,17 +9,22 @@ HTTP interface (GET: /screen.png, /status, /machine, /keys):
     POST /input?word=26&bit=2&value=1                    PLC input
     POST /axis?k=0&mm=1                                  move an axis by hand
     POST /power?on=1|0   [&import=1]                     on / off (off saves the CMOS); import: read the .TAP again
+Set-up, only while the control is off (GET /setup shows the state):
+    POST /upload?name=x.bin   [&board=NPM&chip=IC1]      body = EPROM dump, .TAP or ZIP; answers what it was
+    POST /settings?version=7.07&npm=&mods=a.zip|b.zip&serial=COM10&baud=9600       any of them
+    POST /remove?tape=1 | mod=a.zip
 """
 import json
 import signal
 import sys
 import threading
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import keymap, lab, machine, screen, state
+from . import firmware, keymap, lab, machine, screen, setup, state
 from .npc import RAM_OUT
 from .serial_port import SerialPort
 from .system import SECOND
@@ -33,11 +38,12 @@ SHIFT = keymap.FUNCTIONS['Shift']
 class Emulator:
     """The control in its own thread. lock guards every access to the System."""
 
-    def __init__(self, firmware, tape=None, serial=None, baud=9600, fast=False):
-        self.firmware, self.tape, self.serial_port, self.baud, self.fast = firmware, tape, serial, baud, fast
+    def __init__(self, options=None, fast=False):
+        self.options, self.fast = options or {}, fast            # options override the saved settings
         self.lock = threading.RLock()
+        self.firmware = self.tape = self.problem = None
         self.s = self.r = self.serial = None
-        self.mode = 'off'                        # off, import, on, stopped
+        self.mode = 'off'                        # off, import, on, stopped (error)
         self.message, self.progress = '', 0.0
         self.key_switch, self.drives, self.shift = 'RUN', False, False
         self.keys = keymap.KeyQueue()
@@ -45,47 +51,95 @@ class Emulator:
         self.speed = 0.0
         self.thread = None
         self._png = (None, b'')
+        setup.prepare()
+        self.reload()
+
+    def reload(self):
+        """Reads settings and firmware again; problem says why the control cannot be switched on."""
+        self.config = {**setup.settings(), **self.options}
+        c = self.config
+        self.firmware = self.tape = self.problem = None
+        try:
+            self.firmware = firmware.load(c['version'], c['npm'], [setup.MODS / m for m in c['mods']])
+            self.tape = setup.tape()
+        except (OSError, ValueError) as e:
+            self.firmware, self.problem = None, str(e)
 
     def power(self, on, read_tape=False):
         if on and self.mode == 'off':
-            self.read_tape = read_tape
+            if self.firmware is None:
+                raise ValueError(self.problem)
+            if self.thread:
+                self.thread.join()
             self.mode, self.message = 'on', ''
-            self.thread = threading.Thread(target=self._work, daemon=True)
+            self.thread = threading.Thread(target=self._work, args=(read_tape,), daemon=True)
             self.thread.start()
         elif not on and self.mode in ('on', 'stopped'):
             self.mode = 'off'
             self.thread.join()
+            with self.lock:
+                self._forget()                   # after an error
 
-    def _work(self):
+    def _work(self, read_tape):
         try:
-            cmos = state.load(self.firmware)
-            if self.tape and (cmos is None or self.read_tape):
-                self.mode = 'import'
-                cmos = machine.import_tape(self.firmware, self.tape.read_bytes(), self._note)
-                state.save(self.firmware, cmos)
-                self.mode = 'on'
+            self._start(read_tape)
+        except Exception as e:                   # parameter file or serial port
+            self.message = str(e)
             with self.lock:
-                self.s = s = machine.build(self.firmware, cmos)
-                self.r = r = machine.Run(s, self.key_switch)
-                self.drives = False
-                for column, pos in self.switches.items():
-                    self._turn(column, pos)
-                if self.serial_port is not None:
-                    self.serial = SerialPort(s, self.serial_port, self.baud)
-                    r.on_slices = self.serial.service
-            self.message = ''
-            self._loop(s, r)
+                self._forget()
+            self.mode = 'off'
+            return
+        try:
+            self._loop(self.s, self.r)
             with self.lock:
-                if self.mode == 'off':
-                    self._power_off(s)
+                self._save()
         except Exception as e:
-            self.message = f'{type(e).__name__}: {e}'
-            self.mode = 'stopped'
-        finally:
-            with self.lock:
-                if self.serial:
-                    self.serial.close()
-                    self.serial = None
+            self.message = str(e)
+            self.mode = 'stopped'                # keeps the screen
+
+    def _start(self, read_tape):
+        cmos = state.load(self.firmware)
+        if self.tape and (cmos is None or read_tape):
+            self.mode = 'import'
+            cmos = machine.import_tape(self.firmware, self.tape.read_bytes(), self._note)
+            state.save(self.firmware, cmos)
+            self.mode = 'on'
+        with self.lock:
+            self.s = machine.build(self.firmware, cmos)
+            self.r = machine.Run(self.s, self.key_switch)
+            for column, pos in self.switches.items():
+                self._turn(column, pos)
+            if self.config['serial'] != '':
+                self.serial = SerialPort(self.s, self.config['serial'], self.config['baud'])
+                self.r.on_slices = self.serial.service
+        self.message = ''
+
+    def _save(self):
+        self.keys.clear(self.s.nbp)
+        if self.s.power_down():
+            self.message = f'ausgeschaltet, gespeichert in {state.save(self.firmware, self.s.cmos).name}'
+        else:
+            self.message = 'ausgeschaltet, nicht gespeichert (Steuerung war noch nicht bereit)'
+        self._forget()
+
+    def _forget(self):
+        if self.serial:
+            self.serial.close()
+        if self.s:
+            self.s.close()
+        self.s = self.r = self.serial = None
+        self.drives = self.shift = False
+        self.keys = keymap.KeyQueue()
+
+    # -- set-up --
+    def configure(self, action):
+        """Runs action() while the control is off, then reads everything again."""
+        with self.lock:
+            if self.mode != 'off':
+                raise ValueError('zuerst ausschalten / switch off first')
+            result = action()
+            self.reload()
+            return result
 
     def _loop(self, s, r):
         start, first = time.monotonic(), s.slice
@@ -109,18 +163,6 @@ class Emulator:
                 time.sleep(ahead)
             else:
                 time.sleep(0)                    # let the web server have the lock
-
-    def _power_off(self, s):
-        self.keys.clear(s.nbp)
-        sealed = s.power_down()
-        if sealed:
-            p = state.save(self.firmware, s.cmos)
-            self.message = f'ausgeschaltet, gespeichert in {p.name}'
-        else:
-            self.message = 'ausgeschaltet, nicht gespeichert (Steuerung war noch nicht bereit)'
-        self.s = self.r = None
-        self.drives = self.shift = False
-        s.close()
 
     def _note(self, message, progress):
         self.message, self.progress = message, progress
@@ -201,7 +243,8 @@ class Emulator:
         with self.lock:
             s = self.s
             st = dict(mode=self.mode, message=self.message, progress=round(self.progress, 3),
-                      version=self.firmware.version, mod=self.firmware.mod, key_switch=self.key_switch,
+                      version=self.firmware and self.firmware.version, mod=self.firmware and self.firmware.mod,
+                      ready=self.firmware is not None, mods=self.config['mods'], key_switch=self.key_switch,
                       drives=self.drives, shift=self.shift, keys_waiting=len(self.keys.waiting),
                       switches=self.switches, speed=round(self.speed, 2),
                       tape=self.tape.name if self.tape else None, serial=self.serial and self.serial.name)
@@ -227,6 +270,14 @@ def page(emu):
     return (WEB / 'page.html').read_text(encoding='utf-8').replace('/*DATA*/null', json.dumps(data))
 
 
+def new_settings(q):
+    out = {k: q[k] for k in ('serial', 'baud') if k in q}
+    out.update({k: q[k] or None for k in ('version', 'npm') if k in q})
+    if 'mods' in q:
+        out['mods'] = [m for m in q['mods'].split('|') if m]
+    return out
+
+
 def handler(emu):
     def key(q):
         return int(q['code']) if 'code' in q else q['name']
@@ -240,6 +291,8 @@ def handler(emu):
         '/switch': lambda q: emu.set_switch(int(q['col']), int(q['pos'])),
         '/input': lambda q: emu.set_input(int(q['word']), int(q['bit']), q['value'] == '1'),
         '/axis': lambda q: emu.move_axis(int(q['k']), float(q['mm'])),
+        '/settings': lambda q: emu.configure(lambda: setup.change(**new_settings(q))),
+        '/remove': lambda q: emu.configure(lambda: setup.remove_mod(q['mod']) if 'mod' in q else setup.remove_tape()),
         '/power': lambda q: emu.power(q['on'] == '1', q.get('import') == '1'),
     }
 
@@ -275,6 +328,9 @@ def handler(emu):
                 self.send(200, json.dumps(emu.status()), 'application/json')
             elif path == '/machine':
                 self.send(200, json.dumps(emu.machine_state()), 'application/json')
+            elif path == '/setup':
+                self.send(200, json.dumps({**setup.overview(), 'problem': emu.problem, 'fixed': emu.options}, default=str),
+                          'application/json')
             elif path == '/keys':
                 self.send(200, json.dumps(list(keymap.KEYS)), 'application/json')
             elif path.startswith('/static/') and '/' not in path[8:]:
@@ -289,10 +345,20 @@ def handler(emu):
             u = urlparse(self.path)
             if self.foreign():
                 return self.send(403)
-            if u.path not in actions:
-                return self.send(404)
+            q = {k: v[0] for k, v in parse_qs(u.query, keep_blank_values=True).items()}
             try:
-                actions[u.path]({k: v[0] for k, v in parse_qs(u.query, keep_blank_values=True).items()})
+                if u.path == '/upload':
+                    n = int(self.headers.get('Content-Length') or 0)
+                    if n > setup.LIMIT:
+                        self.close_connection = True
+                        return self.send(413, 'zu groß / too large')
+                    data = self.rfile.read(n)
+                    place = (q['board'], q['chip']) if 'chip' in q else None
+                    lines = emu.configure(lambda: setup.add(q['name'], data, place))
+                    return self.send(200, json.dumps(lines), 'application/json')
+                if u.path not in actions:
+                    return self.send(404)
+                actions[u.path](q)
             except (KeyError, ValueError) as e:
                 return self.send(400, str(e.args[0]) if e.args else 'error')
             self.send(204)
@@ -301,19 +367,46 @@ def handler(emu):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    allow_reuse_address = sys.platform != 'win32'                    # there two programs could share the port
 
     def handle_error(self, request, client_address):
         if not isinstance(sys.exc_info()[1], ConnectionError):       # the browser left early
             super().handle_error(request, client_address)
 
 
+def running(port):
+    """Is an emulator already answering on this port?"""
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port}/status', timeout=2) as r:
+            return 'key_switch' in json.load(r)
+    except (OSError, ValueError):
+        return False
+
+
+def save_when_the_window_closes(emu):
+    """Windows ends the program as soon as this handler returns."""
+    import ctypes
+    kernel = ctypes.WinDLL('kernel32')
+
+    @ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_uint)
+    def closing(event):
+        if event in (2, 5, 6):                   # window closed, logoff, shutdown
+            emu.power(False)
+            return 1
+        return 0
+    kernel.SetConsoleCtrlHandler(closing, 1)
+    kernel.SetConsoleTitleW('Dialog 11 Emulator')
+    return closing                               # must stay alive
+
+
 def serve(emu, host='127.0.0.1', port=8011, opened=None):
     """Runs until Ctrl+C, then switches the control off and saves."""
     server = Server((host, port), handler(emu))
-    for name in ('SIGTERM', 'SIGBREAK', 'SIGINT'):       # SIGBREAK: the Windows console is closed
-        if hasattr(signal, name):
-            signal.signal(getattr(signal, name), signal.default_int_handler)
-    emu.power(True)
+    for name in ('SIGTERM', 'SIGINT'):
+        signal.signal(getattr(signal, name), signal.default_int_handler)
+    keep = save_when_the_window_closes(emu) if sys.platform == 'win32' else None       # noqa: F841
+    if emu.firmware:
+        emu.power(True)
     if opened:
         opened(f'http://{"127.0.0.1" if host in ("", "0.0.0.0") else host}:{server.server_address[1]}/')
     try:

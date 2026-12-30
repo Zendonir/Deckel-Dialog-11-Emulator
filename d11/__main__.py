@@ -2,35 +2,36 @@
 import argparse
 import sys
 import webbrowser
+from pathlib import Path
 
 from . import __version__
 from . import firmware as F
 
 
-def tape_file():
-    files = sorted(p for p in (F.ROOT / 'machine').iterdir() if p.suffix.lower() == '.tap')
-    if len(files) > 1:
-        raise ValueError('Mehrere .TAP-Dateien in machine/: bitte nur eine / only one .TAP file allowed')
-    return files[0] if files else None
-
-
 def web(a):
-    from . import state, webui
-    fw = F.load(a.version, a.npm, a.mod)
-    for n in fw.notes:
-        print('Hinweis:', n)
-    tape = tape_file()
-    saved = state.load(fw) is not None
-    print(f'Firmware V{fw.version}' + (f' mit Mod {fw.mod}' if fw.mod else '') + f', SPS-Programm {fw.npm_set}')
-    print('Maschinendaten: ' + ('gespeicherter Stand aus data/' if saved else
-                                f'{tape.name} wird einmalig eingelesen (einige Minuten)' if tape else
-                                'keine (.TAP-Datei in machine/ ablegen)'))
+    from . import webui
+    if webui.running(a.port):
+        print(f'läuft schon / already running: http://127.0.0.1:{a.port}/')
+        if not a.no_browser:
+            webbrowser.open(f'http://127.0.0.1:{a.port}/')
+        return 0
+    options = {k: getattr(a, k) for k in ('version', 'npm', 'serial', 'baud') if getattr(a, k) is not None}
+    if a.mod:
+        options['mods'] = [str(Path(m).resolve()) for m in a.mod]
+    emu = webui.Emulator(options, a.fast)
+    fw = emu.firmware
+    if fw:
+        for n in fw.notes:
+            print('Hinweis:', n)
+        print(f'Firmware V{fw.version}' + (f' mit Mod {fw.mod}' if fw.mod else '') + f', SPS-Programm {fw.npm_set}')
+    else:
+        print(emu.problem)
 
     def opened(url):
         print(f'\n  {url}\n\nBeenden und Speichern: Strg+C / Ctrl+C', flush=True)
         if not a.no_browser:
             webbrowser.open(url)
-    webui.serve(webui.Emulator(fw, tape, a.serial, a.baud, a.fast), a.host, a.port, opened)
+    webui.serve(emu, a.host, a.port, opened)
 
 
 def scan(a):
@@ -48,8 +49,8 @@ def scan(a):
 
 
 def import_tap(a):
-    from . import machine, state
-    tape = a.tape or tape_file()
+    from . import machine, setup, state
+    tape = a.tape or setup.tape()
     if tape is None:
         raise FileNotFoundError('keine .TAP-Datei in machine/')
     fw = F.load(a.version, a.npm, a.mod)
@@ -93,7 +94,7 @@ def main(argv=None):
     p.add_argument('--no-browser', action='store_true', help='Browser nicht öffnen')
     p.add_argument('--serial', metavar='ANSCHLUSS', help='serielle Schnittstelle "Gerät 1" für andere Programme: '
                    'pty (Linux), COM<n> (Windows, virtuelles Paar) oder TCP-Port')
-    p.add_argument('--baud', type=int, default=9600, help='Tempo zu --serial (Vorgabe 9600)')
+    p.add_argument('--baud', type=int, help='Tempo zu --serial (Vorgabe 9600)')
     p.add_argument('--fast', action='store_true', help='schneller als die Maschine laufen, wenn der PC es kann')
     p.set_defaults(run=web)
     p = sub.add_parser('scan', help='zeigt, welche EPROMs erkannt sind und was fehlt')

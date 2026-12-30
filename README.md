@@ -10,17 +10,26 @@ Steuerung oder der Maschine und nicht mit ihnen verbunden; Namen dienen nur der 
 
 ## Starten
 
-1. [Python](https://www.python.org/downloads/) ab 3.9 (64 Bit), weitere Pakete sind nicht nötig.
-2. Die EPROM-Inhalte in den Ordner `firmware/` legen, je Chip ein Unterordner, z. B. `firmware/NPP/A_IC70/`.
-   Der Dateiname ist egal, bekannte Inhalte werden erkannt.
-3. Falls vorhanden: die Parameterdatei der Maschine (`.TAP`) in `machine/` legen. Sie muss zum Firmware-Stand passen.
-4. Windows: `start.bat`, Linux: `./start.sh`. Der Browser öffnet sich.
+**Windows:** Den [Installer](https://github.com/Zendonir/Deckel-Dialog-11-Emulator/releases/latest) laden und ausführen.
+Er bringt alles mit, auch Python, und braucht keine Administratorrechte. Er ist nicht signiert; meldet sich Windows
+SmartScreen, auf „Weitere Informationen“ und „Trotzdem ausführen“ klicken.
 
-Unter Linux wird beim ersten Start einmal kompiliert, dafür ist ein C++-Compiler nötig (`sudo apt install g++`).
-Die `.TAP`-Datei wird beim ersten Start von selbst eingelesen (einige Minuten), ohne KD-Modus von Hand. Danach gilt
-der gespeicherte Stand; eine geänderte Datei liest **Parameter neu einlesen** ein (sichtbar, wenn ausgeschaltet).
+**Linux:** Repository laden, `./start.sh` ausführen. Nötig sind Python ab 3.9 und für den ersten Start ein C++-Compiler
+(`sudo apt install g++`).
 
-Was fehlt noch? `python -m d11 scan`
+Der Browser öffnet sich. Beim ersten Mal erscheint **Einrichten**: die EPROM-Dateien (auch als ZIP) und, falls
+vorhanden, die Parameterdatei der Maschine (`.TAP`) auf das Feld ziehen, dann einschalten. Bekannte EPROM-Inhalte
+werden erkannt und einsortiert, der Dateiname ist egal; bei unbekannten fragt die Seite nach dem Chip.
+
+Die `.TAP`-Datei muss zum Firmware-Stand passen. Sie wird beim ersten Einschalten von selbst eingelesen (einige
+Minuten), ohne KD-Modus von Hand. Danach gilt der gespeicherte Stand; eine geänderte Datei liest **Einschalten,
+Parameter neu einlesen** ein.
+
+Alle Dateien liegen unter Linux im Repository, bei der Windows-Installation in `%LOCALAPPDATA%\Dialog 11 Emulator`
+(Startmenü: Datenordner). Von Hand geht es auch: EPROM-Inhalte nach `firmware/`, je Chip ein Unterordner, die `.TAP`
+nach `machine/`.
+
+Welche EPROMs nötig sind:
 
 | Ordner | Karte | EPROMs |
 |---|---|---|
@@ -32,7 +41,7 @@ Was fehlt noch? `python -m d11 scan`
 | `NPC` | SPS-Prozessor | 2 × 32 KiB |
 | `NPM` | SPS-Programm der Maschine | 2 × 32 KiB |
 
-Beide Firmware-Stände können gleichzeitig im Ordner liegen, sie werden nie vermischt. Auswahl: `--version 4.274B`.
+Beide Firmware-Stände können gleichzeitig da sein, sie werden nie vermischt. Auswahl unter **Einrichten**.
 
 ## Bedienen
 
@@ -40,12 +49,17 @@ Beide Firmware-Stände können gleichzeitig im Ordner liegen, sie werden nie ver
 - Nach dem Einschalten warten, bis das Bild steht (etwa 40 s Maschinenzeit), dann **Antriebe I**.
 - Achs- und Spindeltasten wirken, solange sie gedrückt sind.
 - **Ausschalten und speichern** sichert Programme, Werkzeuge und Parameter in `data/` (auch Strg+C im Fenster).
-  Wird nur das Fenster geschlossen, gehen die Änderungen verloren.
+  Erst danach das Emulator-Fenster schließen.
+- **Einrichten** (nur ausgeschaltet): Firmware-Stand, SPS-Programm, Mod-Pakete des
+  [Firmware-Modders](https://zendonir.github.io/Deckel-Dialog-11-Firmware-Mod/), serielle Schnittstelle. Jeder Mod hat
+  einen eigenen Speicherstand.
+
+Befehle für die Eingabezeile (Repository):
 
 | Befehl | |
 |---|---|
 | `python -m d11` | Bedienung im Browser |
-| `python -m d11 --mod Paket.zip` | mit einem Paket des [Firmware-Modders](https://zendonir.github.io/Deckel-Dialog-11-Firmware-Mod/), eigener Speicherstand |
+| `python -m d11 --mod Paket.zip` | mit einem Mod-Paket starten |
 | `python -m d11 check --mod Paket.zip` | Original und Mod vergleichen |
 | `python -m d11 import` | Parameter neu einlesen |
 | `python -m d11 --serial pty` | virtueller COM-Port (siehe unten) |
@@ -57,14 +71,17 @@ Für eigene Skripte und KI-Assistenten: [AGENTS.md](AGENTS.md).
 
 Damit sprechen andere Programme mit der Steuerung im Emulator wie mit der Maschine an „Gerät 1“.
 
-- **Linux:** `./start.sh --serial pty`, das andere Programm öffnet `data/serial`.
-- **Windows:** Ein virtuelles Port-Paar ist nötig, zum Beispiel mit [com0com](https://sourceforge.net/projects/com0com/)
-  (eigenes Programm mit Treiber, nicht Teil dieses Projekts; ob Windows 11 den Treiber annimmt, hängt vom System ab).
-  Beispiel mit dem Paar COM10/COM11: `start.bat --serial COM10`, das andere Programm öffnet COM11.
-- **Programme mit TCP:** `--serial 8124`, dann `127.0.0.1` Port 8124.
+Unter **Einrichten** eintragen, oder beim Start mit `--serial`:
 
-Tempo wie 9600 Baud, anders mit `--baud 19200`; Datenbits und Parität des Programms spielen keine Rolle. Nur für Programme auf dem PC gedacht, nicht für ein Kabel zur
-Maschine.
+- **Windows:** Ein virtuelles Port-Paar anlegen, zum Beispiel mit
+  [SerialLoom](https://github.com/RahulP5/SerialLoom/releases) (kostenlos, MIT-Lizenz, eigenes Projekt). Beispiel mit
+  dem Paar COM20/COM21: `COM20` eintragen, das andere Programm öffnet COM21. Bei SerialLoom gibt es die Ports nur,
+  solange es läuft.
+- **Linux:** `pty` eintragen, das andere Programm öffnet `data/serial`.
+- **Programme mit TCP:** eine Port-Nummer wie `8124` eintragen, das andere Programm verbindet sich mit `127.0.0.1`.
+
+Tempo wie 9600 Baud, anders einstellbar; Datenbits und Parität des Programms spielen keine Rolle. Nur für Programme auf
+dem PC gedacht, nicht für ein Kabel zur Maschine.
 
 ## Grenzen
 
@@ -86,22 +103,21 @@ your own EPROMs runs on emulated processors and is operated in the browser.
 **No firmware included.** Use the EPROM contents of your own control. Not a product of, and not affiliated with, the
 makers of the control or the machine; names are used for description only.
 
-1. Install [Python](https://www.python.org/downloads/) 3.9 or newer (64 bit); no further packages.
-2. Put your EPROM dumps into `firmware/`, one folder per chip, e.g. `firmware/NPP/A_IC70/`. Any file name.
-3. If you have it, put the parameter file of the machine (`.TAP`) into `machine/`. It must
-   fit the firmware version.
-4. Windows: `start.bat`, Linux: `./start.sh` (needs `g++` once, at the first start).
+**Windows:** download and run the [setup](https://github.com/Zendonir/Deckel-Dialog-11-Emulator/releases/latest). It
+brings everything, Python included, and needs no administrator rights. It is not signed; if SmartScreen appears, choose
+"More info" and "Run anyway". **Linux:** `./start.sh` in the repository (Python 3.9 or newer, once `g++`).
 
-The `.TAP` file is read automatically at the first start (some minutes), no KD mode needed. **Read parameters again**
-appears while the control is switched off.
+The browser opens with **Set up**: drop your EPROM dumps (ZIP is fine) and, if you have it, the parameter file of the
+machine (`.TAP`) there, then switch on. Known dumps are recognised by content. The `.TAP` file must fit the firmware
+version; it is read automatically at the first start (some minutes).
 
-Virtual COM port for other programs ("device 1"): Linux `./start.sh --serial pty`, then open `data/serial`. Windows:
-install a virtual port pair such as [com0com](https://sourceforge.net/projects/com0com/), start with
-`start.bat --serial COM10` and open the other end, e.g. COM11. TCP: `--serial 8124`. For programs only, not for a cable
-to a machine.
+Wait for the screen (about 40 s of machine time), then switch the drives on with **I**. **Switch off and save** keeps
+programs, tools and parameters.
 
-`python -m d11 scan` shows what is missing. Wait for the screen (about 40 s of machine time), then switch the drives on
-with **I**. **Switch off and save** keeps programs, tools and parameters in `data/`.
+Virtual COM port for other programs ("device 1"), under **Set up**: on Windows make a port pair, for example with
+[SerialLoom](https://github.com/RahulP5/SerialLoom/releases), enter one end (`COM20`) and open the other one in your
+program. Linux: `pty`, then open `data/serial`. TCP: a port number such as `8124`. For programs only, not for a cable to
+a machine.
 
 The boards are modelled from the behaviour of the firmware, not from schematics. A result in the emulator does not
 replace a test on the machine. The emulator never connects to a real machine.

@@ -33,8 +33,24 @@ progress{width:220px}
 .view .row{flex-wrap:wrap;align-items:center;gap:6px}
 table{border-collapse:collapse}td{text-align:center;padding:1px 3px}
 details{margin-top:12px}pre{color:#9c9;white-space:pre-wrap;font-size:11px;max-width:1200px}
+#setup{background:#17191c;border-radius:14px;padding:18px;margin-bottom:16px;max-width:900px;line-height:1.5}
+#setup h2{font-size:16px;margin:0 0 8px}#setup h3{font-size:13px;margin:16px 0 4px;color:#9cf}
+#drop{border:2px dashed #667;border-radius:10px;padding:26px;text-align:center;cursor:pointer}#drop.over{border-color:#9f9;background:#1f2a1f}
+#setup input,#setup select{background:#2b2e33;color:#eee;border:1px solid #555;border-radius:4px;padding:4px}
+#setup button{padding:5px 12px}#setup a{color:#9cf}.ok{color:#8f8}.bad{color:#fa8}#log{max-height:180px;overflow:auto;margin-top:8px}
 </style></head><body>
-<div id="bar"><button id="power"></button><button id="read" hidden></button><span id="info"></span><progress id="prog" max="1" hidden></progress><span id="msg"></span></div>
+<div id="bar"><button id="power"></button><button id="read" hidden></button><button id="cfg" data-t="s_open"></button><span id="info"></span><progress id="prog" max="1" hidden></progress><span id="msg"></span></div>
+<div id="setup" hidden>
+ <h2 data-t="s_title"></h2>
+ <div id="drop" data-t="s_drop"></div><input type="file" id="pick" multiple hidden>
+ <div id="log"></div>
+ <h3>Firmware</h3><div id="fw"></div>
+ <h3 data-t="s_tape"></h3><div id="tape"></div>
+ <h3>Mods</h3><div id="mods"></div>
+ <h3 data-t="s_serial"></h3>
+ <div><input id="ser" size="12"> <select id="baud"></select> <button id="serok" data-t="s_save"></button> <span id="serhint"></span></div>
+ <p id="folder" style="color:#999"></p>
+</div>
 <div class="wrap">
 <div class="cab">
  <img id="scr" src="/screen.png" alt="">
@@ -75,6 +91,15 @@ const T=Object.fromEntries(Object.entries({
  on:['Einschalten','Switch on'],off:['Ausschalten und speichern','Switch off and save'],
  read:['Einschalten, Parameter neu einlesen','Switch on, read parameters again'],
  readq:['Die Datei wird in einen leeren Speicher eingelesen. Programme und Werkzeuge im Emulator sind danach weg. Fortfahren?','The file is read into an empty memory. Programs and tools in the emulator are gone afterwards. Continue?'],
+ s_open:['Einrichten','Set up'],s_title:['Einrichten','Set up'],
+ s_drop:['Dateien hierher ziehen oder klicken: EPROM-Inhalte, ZIP-Dateien, Parameterdatei (.TAP), Mod-Pakete. Jede Datei kommt von selbst an ihren Platz.','Drop files here or click: EPROM dumps, ZIP files, parameter file (.TAP), mod packages. Every file finds its place by itself.'],
+ s_tape:['Maschinenparameter','Machine parameters'],s_serial:['Serielle Schnittstelle für andere Programme','Serial port for other programs'],s_save:['Übernehmen','Apply'],
+ s_full:['vollständig','complete'],s_miss:['es fehlen: ','missing: '],s_auto:['automatisch','automatic'],s_none:['keine','none'],s_remove:['entfernen','remove'],
+ s_use:['Stand','Version'],s_offfirst:['Zum Einrichten zuerst ausschalten.','Switch off first.'],s_folder:['Alles liegt in: ','Everything is kept in: '],
+ s_unknown:['unbekannter Inhalt, welcher Chip?','unknown content, which chip?'],s_known:['schon vorhanden','already there'],s_new:['übernommen','taken over'],
+ s_err:['nicht übernommen','not taken over'],s_fixed:['Beim Start fest vorgegeben: ','Fixed at the start: '],
+ s_hint:['leer = aus · Windows: COM-Nummer eines virtuellen Port-Paares, z. B. COM20 (Paar anlegen mit <a href="https://github.com/RahulP5/SerialLoom/releases" target="_blank" rel="noopener">SerialLoom</a>), das andere Programm nimmt den zweiten Port · Linux: pty · TCP: Port-Nummer, z. B. 8124',
+  'empty = off · Windows: COM number of a virtual port pair, e.g. COM20 (make a pair with <a href="https://github.com/RahulP5/SerialLoom/releases" target="_blank" rel="noopener">SerialLoom</a>), the other program uses the second port · Linux: pty · TCP: port number, e.g. 8124'],
  keysw:['Schlüssel','Key switch'],drives:['Antriebe','Drives'],axes:['Achsen','Axes'],spindle:['Spindel','Spindle'],
  coolant:['Kühlmittel','Coolant'],byhand:['Achse von Hand:','Move by hand:'],flip:['Richtung umkehren:','Flip direction:'],
  clear:['Spur löschen','Clear path'],inputs:['SPS-Eingänge','PLC inputs'],state:['Zustand','State'],
@@ -120,11 +145,54 @@ for(let i=1;i<9;i++)PC['F'+i]='Softkey '+i;
 document.addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName=='INPUT')return;
  const n=PC[e.key]||(e.key.length==1&&e.key.toUpperCase() in D.names?e.key.toUpperCase():null);if(n){e.preventDefault();press(n)}});
 let mode='';
-$('power').onclick=()=>post('/power',{on:mode=='off'?1:0});
-$('read').textContent=T.read;$('read').onclick=()=>confirm(T.readq)&&post('/power',{on:1,import:1});
+// -- set-up --
+let setupOpen=null;                             // null: opens by itself when something is missing
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
+const act=(text,f)=>{const b=el('button',text);b.onclick=f;return b};
+const save=q=>post('/settings',q).then(showSetup);
+[300,600,1200,2400,4800,9600,19200,38400,57600].forEach(b=>$('baud').add(new Option(b+' Baud',b)));
+$('serhint').innerHTML=T.s_hint;
+$('serok').onclick=()=>save({serial:$('ser').value,baud:$('baud').value});
+$('cfg').onclick=()=>{setupOpen=$('setup').hidden;$('setup').hidden=!setupOpen;if(setupOpen)showSetup()};
+async function showSetup(){const s=await(await fetch('/setup')).json();
+ $('fw').replaceChildren();
+ for(const v in s.versions)$('fw').append(el('div','V'+v+': '+(s.versions[v]?T.s_miss+s.versions[v]:T.s_full),s.versions[v]?'bad':'ok'));
+ const choice=(label,name,list)=>{const l=el('label',label+' '),x=el('select');x.add(new Option(T.s_auto,''));list.forEach(v=>x.add(new Option(v,v)));
+  x.value=s.settings[name]||'';x.onchange=()=>save({[name]:x.value});l.append(x,' ');$('fw').append(l)};
+ choice(T.s_use,'version',Object.keys(s.versions));if(s.npm_sets.length>1)choice('SPS / PLC','npm',s.npm_sets);
+ s.notes.forEach(n=>$('fw').append(el('div',n,'bad')));
+ $('tape').replaceChildren(el('span',s.tape||T.s_none),' ');if(s.tape)$('tape').append(act(T.s_remove,()=>post('/remove',{tape:1}).then(showSetup)));
+ $('mods').replaceChildren(s.mods.length?'':T.s_none);
+ s.mods.forEach(m=>{const l=el('label'),x=el('input');x.type='checkbox';x.checked=s.settings.mods.includes(m);
+  x.onchange=()=>save({mods:s.mods.filter(n=>n==m?x.checked:s.settings.mods.includes(n)).join('|')});l.append(x,' '+m+' ');
+  const d=el('div');d.append(l,act(T.s_remove,()=>post('/remove',{mod:m}).then(showSetup)));$('mods').append(d)});
+ $('ser').value=s.settings.serial;$('baud').value=s.settings.baud;
+ $('folder').textContent=T.s_folder+s.folder+(Object.keys(s.fixed).length?' · '+T.s_fixed+JSON.stringify(s.fixed):'');
+ if(s.problem&&Object.values(s.versions).some(x=>!x))$('fw').append(el('div',s.problem,'bad'));
+ return s}
+async function send(file,place){const r=await fetch('/upload?'+new URLSearchParams({name:file.name,...place}),{method:'POST',body:file});
+ if(!r.ok)return[{file:file.name,result:'error',text:await r.text()}];return r.json()}
+async function take(files){$('log').replaceChildren();if(mode!='off'){$('log').append(el('div',T.s_offfirst,'bad'));return}
+ for(const f of files)for(const x of await send(f)){const good=['firmware','mod','tape','known'].includes(x.result);
+  const d=el('div',x.file+': '+(good?(x.result=='known'?T.s_known:T.s_new)+' – '+x.text:x.result=='unknown'?T.s_unknown+' ':T.s_err+' – '+x.text),good?'ok':'bad');good?$('log').append(d):$('log').prepend(d);
+  if(x.result=='unknown'&&x.file==f.name){const c=el('select');c.add(new Option('–',''));x.places.forEach(n=>c.add(new Option(n,n)));
+   c.onchange=async()=>{if(!c.value)return;const[board,chip]=c.value.split(' ');const[y]=await send(f,{board,chip});
+    d.className=y.result=='error'?'bad':'ok';d.textContent=x.file+': '+(y.result=='error'?T.s_err:T.s_new)+' – '+y.text;showSetup()};d.append(c)}}
+ showSetup()}
+$('drop').onclick=()=>$('pick').click();$('pick').onchange=()=>{take([...$('pick').files]);$('pick').value=''};
+addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('over')});
+addEventListener('dragleave',()=>$('drop').classList.remove('over'));
+addEventListener('drop',async e=>{e.preventDefault();$('drop').classList.remove('over');if(setupOpen===null||!setupOpen){setupOpen=true;$('setup').hidden=false}
+ const files=[],walk=async x=>{if(x.isFile)files.push(await new Promise((a,b)=>x.file(a,b)));
+  else{const r=x.createReader();for(;;){const l=await new Promise((a,b)=>r.readEntries(a,b));if(!l.length)break;for(const y of l)await walk(y)}}};
+ for(const x of[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry()).filter(Boolean))await walk(x);
+ take(files)});
+$('power').onclick=()=>{if(mode=='off')hideSetup();post('/power',{on:mode=='off'?1:0})};
+const hideSetup=()=>{setupOpen=false;$('setup').hidden=true};
+$('read').textContent=T.read;$('read').onclick=()=>confirm(T.readq)&&(hideSetup(),post('/power',{on:1,import:1}));
 async function look(){try{const j=await(await fetch('/status')).json();
- mode=j.mode;$('power').textContent=mode=='off'?T.on:T.off;$('power').disabled=mode=='import';$('read').hidden=mode!='off'||!j.tape;$('read').title=j.tape||'';$('power').classList.toggle('live',mode=='on');
- $('info').textContent='V'+j.version+(j.mod?' + Mod '+j.mod:'')+' · '+T['mode_'+mode]+(mode=='on'?' · '+T.speed+' '+Math.round(j.speed*100)+' %':'')+(j.serial?' · '+j.serial:'');
+ mode=j.mode;$('power').textContent=mode=='off'?T.on:T.off;$('power').disabled=mode=='import'||mode=='off'&&!j.ready;if(setupOpen===null&&!j.ready){setupOpen=true;$('setup').hidden=false;showSetup()}$('read').hidden=mode!='off'||!j.tape||!j.ready;$('read').title=j.tape||'';$('power').classList.toggle('live',mode=='on');
+ $('info').textContent=(j.version?'V'+j.version+(j.mod?' + '+(j.mods.length?j.mods.map(m=>m.split(/[\\/]/).pop()).join(', '):'Mod'):'')+' · ':'')+T['mode_'+mode]+(mode=='on'?' · '+T.speed+' '+Math.round(j.speed*100)+' %':'')+(j.serial?' · '+j.serial:'');
  $('msg').textContent=mode=='import'?'':j.message;$('prog').hidden=mode!='import';$('prog').value=j.progress;
  $('drv').textContent=j.drives?T.don:T.doff;
  document.querySelectorAll('#keysw button').forEach(b=>b.style.outline=b.dataset.p==j.key_switch?'3px solid #fc6':'');

@@ -18,6 +18,8 @@ def _load():
     finally:
         sys.path.pop(0)
     path = build.LIB / build.lib_name()
+    if not (NATIVE / 'm68k').is_dir():           # installed by the setup, without sources
+        return ctypes.CDLL(str(path))
     stamp = path.with_suffix('.id')
     if not path.exists() or not stamp.exists() or stamp.read_text().strip() != build.source_id():
         try:
