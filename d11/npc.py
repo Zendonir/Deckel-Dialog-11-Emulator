@@ -1,7 +1,6 @@
 """NPC board: PLC processor Z8002 with the user program module NPM.
 
-The board is modelled from the behaviour of the firmware, without schematics;
-items marked (assumed) are not confirmed by hardware.
+Items marked (assumed) are not confirmed by hardware.
 
 - Program = system EPROMs. References in normal mode and special I/O read the
   user program EPROMs (assumed: the board decodes the N/S pin).

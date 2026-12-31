@@ -1,7 +1,4 @@
-"""The 680x0 boards: NPP main processor, NGE graphics, NSI interfaces, NRP axis control.
-
-Memory maps are derived from the behaviour of the firmware, without schematics.
-"""
+"""The 680x0 boards: NPP main processor, NGE graphics, NSI interfaces, NRP axis control."""
 from .chips.hd63484 import HD63484
 from .chips.mc146818 import MC146818
 from .chips.mc6840 import MC6840
