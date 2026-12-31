@@ -107,7 +107,7 @@ class NGE(Board):
         self.rom = self.map(0xa0000, len(image) - 0xa0000, image[0xa0000:], writable=False)
         self.map_buffer(CMOS, cmos)
         self.map_buffer(GLOBAL_000, global_ram)
-        self.latches = Registers(0x100)
+        self.latches = _Latches(self)
         self.attach(0x400000, 0x400003, _Graphics(self))
         self.attach(0x400100, 0x4001ff, self.latches)
         self.attach(0x40800, 0x408ff, Registers(0x100))
@@ -130,6 +130,20 @@ class NGE(Board):
         super().reset()
         self.set_reg('A7', self.peek(0xa0000, 4))
         self.set_reg('PC', self.peek(0xa0004, 4))
+
+
+class _Latches(Registers):
+    """Control latches; the timer routine ends with a write of 8 to 0x40011b,
+    which takes its interrupt back."""
+
+    def __init__(self, nge):
+        super().__init__(0x100)
+        self.nge = nge
+
+    def write(self, off, s, v):
+        super().write(off, s, v)
+        if off <= 0x1b < off + s and self.data[0x1b] & 8:
+            self.nge.set_irq(0)
 
 
 class _Graphics:

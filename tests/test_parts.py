@@ -1,4 +1,5 @@
 """Tests that need no firmware."""
+import ctypes
 import io
 import os
 import socket
@@ -10,6 +11,7 @@ from pathlib import Path
 
 from d11 import firmware as F
 from d11 import keymap, mod_check, mod_package, screen, serial_port, setup, state, usb_com
+from d11.boards import NGE
 from d11.chips.hd63484 import HD63484
 from d11.chips.mc6840 import MC6840
 from d11.chips.mc68681 import MC68681, baud_rate
@@ -132,6 +134,22 @@ class Processors(unittest.TestCase):
         b.set_read_faults([0x9000])
         b.run(100)
         self.assertNotEqual(b.pc, 0x406)
+
+    def test_nge_timer_interrupt_lasts_until_it_is_taken_back(self):
+        # main: move #$2000,sr / bra self; timer: addq.w #1,$2000 / move.b #8,$40011b / rte
+        rom = bytearray(0x1000)
+        rom[0:8] = (0x3000).to_bytes(4, 'big') + (0xa0010).to_bytes(4, 'big')
+        rom[0x10:0x16] = bytes.fromhex('46fc200060fe')
+        rom[0x20:0x2e] = bytes.fromhex('5278200013fc00080040011b4e73')
+        b = NGE(bytes(0xa0000) + bytes(rom), (ctypes.c_uint8 * 0x20000)(), (ctypes.c_uint8 * 0x10000)())
+        self.addCleanup(b.close)
+        b.write(0x86 * 4, 4, 0xa0020)
+        b.reset()
+        b.run(500)
+        for n in 1, 2:
+            b.set_irq(2)
+            b.run(5000)
+            self.assertEqual(b.peek(0x2000, 2), n)
 
     def test_board_slots_are_reused(self):
         for _ in range(20):

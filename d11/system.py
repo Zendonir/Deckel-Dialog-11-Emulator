@@ -63,9 +63,8 @@ class System:
         seconds = quantum / 8e6
         for _ in range(slices):
             self.slice += 1
-            tick = self.slice % NGE_TICK
-            if tick < 2:
-                self.nge.set_irq(0 if tick else 2)
+            if self.slice % NGE_TICK == 0:
+                self.nge.set_irq(2)              # until the NGE takes it back
             for _ in range(self.parts):
                 self.nrp.poll_mailbox()
                 self.nsi.poll_mailbox()
