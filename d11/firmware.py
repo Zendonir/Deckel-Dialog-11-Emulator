@@ -66,6 +66,16 @@ def normalize(data, size):
     return data[:size] if len(data) > size and data == data[:size] * (len(data) // size) else data
 
 
+def identify(data):
+    """(data of the chip, [version, board, chip, npm_set]) or (data, None); also finds a chip read as a larger type."""
+    for size in [len(data)] + sorted({b[1] for b in BOARDS.values()}, reverse=True):
+        chip = normalize(data, size)
+        known = IDS.get(sha256(chip))
+        if known:
+            return chip, known
+    return data, None
+
+
 class Firmware:
     """One complete EPROM set: chips {(board, chip): bytes}."""
 
@@ -169,7 +179,7 @@ def scan(root=FIRMWARE):
         data = p.read_bytes()
         folder = rel.parts[0].upper() if len(rel.parts) > 1 else None
         slot = rel.parts[1].upper().split('_')[0] if len(rel.parts) > 2 else None
-        known = IDS.get(sha256(data))
+        known = identify(data)[1]
         if known:
             version, board, chip, npm = known
             if folder in BOARDS and (folder != board or slot in slots(board) and slot != chip):

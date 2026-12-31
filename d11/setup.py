@@ -92,7 +92,7 @@ def safe(name):
 
 def add(name, data, place=None):
     """Takes over one file. place: (board, chip) for an unknown EPROM.
-    Returns [{file, result: firmware|mod|tape|known|unknown|error, text}]."""
+    Returns [{file, result: firmware|mod|tape|known|unknown|skipped|error, text}]; skipped: no EPROM of this control."""
     name = safe(name)
     if len(data) > LIMIT:
         return [_line(name, 'error', 'zu groß / too large')]
@@ -103,7 +103,7 @@ def add(name, data, place=None):
         MACHINE.mkdir(parents=True, exist_ok=True)
         (MACHINE / name).write_bytes(data)
         return [_line(name, 'tape', 'Maschinenparameter / machine parameters')]
-    known = F.IDS.get(F.sha256(data))
+    data, known = F.identify(data)
     if known:
         version, board, chip, npm = known
         label, text = version or npm, f'{board} {chip}, ' + (f'V{version}' if version else f'SPS {npm}')
@@ -119,7 +119,7 @@ def add(name, data, place=None):
         fit = [f'{b} {c}' for b, (_, size, *_) in F.BOARDS.items() if len(F.normalize(data, size)) == size
                for c in F.slots(b)]
         if not fit:
-            return [_line(name, 'error', 'kein EPROM dieser Steuerung / no EPROM of this control')]
+            return [_line(name, 'skipped', '')]
         return [{**_line(name, 'unknown', f'{len(data)} Bytes'), 'places': fit}]
     folder = F.FIRMWARE / board / F.slots(board)[chip]
     folder.mkdir(parents=True, exist_ok=True)
@@ -162,14 +162,24 @@ def _line(name, result, text):
     return dict(file=name, result=result, text=text)
 
 
+def _missing(version, lack):
+    """[{board, name: [German, English], chips, all}]"""
+    out = {}
+    for b, c in lack:
+        name = F.BOARDS[b][0].split(' (')[0].split(' / ')
+        out.setdefault(b, dict(board=b, name=name, chips=[]))['chips'].append(c)
+    return [{**x, 'all': len(x['chips']) == sum(k == b for k, _ in F.required(version))} for b, x in out.items()]
+
+
 def overview():
     """What is there and what is missing."""
-    found, notes = F.scan()
-    t = None
+    found, _ = F.scan()
+    npm, notes, t = settings()['npm'], [], None
     try:
         t = tape()
     except ValueError as e:
         notes.append(str(e))
-    return dict(versions={v: F.missing_text(F.missing(found, v, settings()['npm'])) for v in F.VERSIONS},
+    return dict(versions={v: _missing(v, F.missing(found, v, npm)) for v in F.VERSIONS},
+                present=[v for v in F.VERSIONS if any(k[0] in (v, F.OWN) for k in found)],
                 npm_sets=F.npm_sets(found), notes=notes, tape=t and t.name, mods=mods(), settings=settings(),
                 folder=str(F.ROOT), windows=sys.platform == 'win32', com=usb_com.available(), com_name=usb_com.Line.server and usb_com.com_name())

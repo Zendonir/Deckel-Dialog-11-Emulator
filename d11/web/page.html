@@ -97,9 +97,12 @@ const T=Object.fromEntries(Object.entries({
  s_open:['Einrichten','Set up'],s_title:['Einrichten','Set up'],
  s_drop:['Dateien hierher ziehen oder klicken: EPROM-Inhalte, ZIP-Dateien, Parameterdatei (.TAP), Mod-Pakete. Jede Datei kommt von selbst an ihren Platz.','Drop files here or click: EPROM dumps, ZIP files, parameter file (.TAP), mod packages. Every file finds its place by itself.'],
  s_tape:['Maschinenparameter','Machine parameters'],s_serial:['Serielle Schnittstelle für andere Programme','Serial port for other programs'],s_save:['Übernehmen','Apply'],
- s_full:['vollständig','complete'],s_miss:['es fehlen: ','missing: '],s_auto:['automatisch','automatic'],s_none:['keine','none'],s_remove:['entfernen','remove'],
+ s_full:['vollständig','complete'],s_miss:['zum Starten fehlt noch:','still needed for the start:'],s_all:['alle # EPROMs','all # EPROMs'],
+ s_empty:['Zum Starten fehlen die EPROM-Inhalte der Steuerung (V7.07 oder V4.274B).','The EPROM dumps of the control are needed for the start (V7.07 or V4.274B).'],
+ s_roms:['EPROM-Dateien erkannt','EPROM files recognised'],s_skipped:['Übersprungen, wird nicht gebraucht: ','Skipped, not needed: '],s_reading:['Dateien gelesen: ','Files read: '],
+ s_single:['unbekannter Inhalt; bitte aus der ZIP-Datei entpacken und einzeln ablegen','unknown content; please unpack it from the ZIP file and drop it alone'],s_auto:['automatisch','automatic'],s_none:['keine','none'],s_remove:['entfernen','remove'],
  s_use:['Stand','Version'],s_offfirst:['Zum Einrichten zuerst ausschalten.','Switch off first.'],s_folder:['Alles liegt in: ','Everything is kept in: '],
- s_unknown:['unbekannter Inhalt, welcher Chip?','unknown content, which chip?'],s_known:['schon vorhanden','already there'],s_new:['übernommen','taken over'],
+ s_unknown:['unbekannter Inhalt, welcher Chip?','unknown content, which chip?'],s_new:['übernommen','taken over'],
  s_err:['nicht übernommen','not taken over'],s_fixed:['Beim Start fest vorgegeben: ','Fixed at the start: '],
  s_hint:['leer = aus · COM-Nummer eines vorhandenen virtuellen Paares · Linux: pty · TCP: Port-Nummer, z. B. 8124',
   'empty = off · COM number of an existing virtual pair · Linux: pty · TCP: port number, e.g. 8124'],
@@ -153,6 +156,7 @@ document.addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey||e.tar
  const n=PC[e.key]||(e.key.length==1&&e.key.toUpperCase() in D.names?e.key.toUpperCase():null);if(n){e.preventDefault();press(n)}});
 let mode='';
 // -- set-up --
+let missing=[];                                 // chips the start still needs, as 'NPM IC1'
 let setupOpen=null;                             // null: opens by itself when something is missing
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e};
 const act=(text,f)=>{const b=el('button',text);b.onclick=f;return b};
@@ -162,10 +166,16 @@ $('serok').onclick=()=>save({serial:$('ser').value});$('baud').onchange=()=>save
 $('cfg').onclick=()=>{setupOpen=$('setup').hidden;$('setup').hidden=!setupOpen;if(setupOpen)showSetup()};
 async function showSetup(){const s=await(await fetch('/setup')).json();
  $('fw').replaceChildren();
- for(const v in s.versions)$('fw').append(el('div','V'+v+': '+(s.versions[v]?T.s_miss+s.versions[v]:T.s_full),s.versions[v]?'bad':'ok'));
+ // only what counts for the start: complete versions, else what the chosen or the nearest one still needs
+ const all=Object.keys(s.versions),lack=v=>s.versions[v].reduce((n,x)=>n+x.chips.length,0),full=all.filter(v=>!lack(v)),want=s.settings.version;
+ const next=want||all.slice().sort((x,y)=>lack(x)-lack(y))[0];missing=[];
+ if(full.length&&(!want||full.includes(want)))full.forEach(v=>$('fw').append(el('div','V'+v+': '+T.s_full,'ok')));
+ else if(!s.present.length)$('fw').append(el('div',T.s_empty,'bad'));
+ else{missing=s.versions[next].flatMap(x=>x.chips.map(c=>x.board+' '+c));$('fw').append(el('div','V'+next+' – '+T.s_miss,'bad'));
+  s.versions[next].forEach(x=>$('fw').append(el('div','• '+x.name[DE?0:1]+' ('+x.board+'): '+(x.all&&x.chips.length>2?T.s_all.replace('#',x.chips.length):x.chips.join(', ')),'bad')))}
  const choice=(label,name,list)=>{const l=el('label',label+' '),x=el('select');x.add(new Option(T.s_auto,''));list.forEach(v=>x.add(new Option(v,v)));
   x.value=s.settings[name]||'';x.onchange=()=>save({[name]:x.value});l.append(x,' ');$('fw').append(l)};
- choice(T.s_use,'version',Object.keys(s.versions));if(s.npm_sets.length>1)choice('SPS / PLC','npm',s.npm_sets);
+ if(s.present.length>1||want)choice(T.s_use,'version',all);if(s.npm_sets.length>1)choice('SPS / PLC','npm',s.npm_sets);
  s.notes.forEach(n=>$('fw').append(el('div',n,'bad')));
  $('tape').replaceChildren(el('span',s.tape||T.s_none),' ');if(s.tape)$('tape').append(act(T.s_remove,()=>post('/remove',{tape:1}).then(showSetup)));
  $('mods').replaceChildren(s.mods.length?'':T.s_none);
@@ -178,17 +188,23 @@ async function showSetup(){const s=await(await fetch('/setup')).json();
  else if(s.windows){const b=act(T.s_driver,async()=>{b.disabled=true;$('com').append(el('div',T.s_wait));await post('/driver');showSetup()});$('com').append(b,' ',el('span',T.s_driverhint))}
  $('ser').value=own?'':s.settings.serial;$('baud').value=s.settings.baud;
  $('folder').textContent=T.s_folder+s.folder+(Object.keys(s.fixed).length?' · '+T.s_fixed+JSON.stringify(s.fixed):'');
- if(s.problem&&Object.values(s.versions).some(x=>!x))$('fw').append(el('div',s.problem,'bad'));
+ if(s.problem&&full.length)$('fw').append(el('div',s.problem,'bad'));
  return s}
 async function send(file,place){const r=await fetch('/upload?'+new URLSearchParams({name:file.name,...place}),{method:'POST',body:file});
  if(!r.ok)return[{file:file.name,result:'error',text:await r.text()}];return r.json()}
 async function take(files){$('log').replaceChildren();if(mode!='off'){$('log').append(el('div',T.s_offfirst,'bad'));return}
- for(const f of files)for(const x of await send(f)){const good=['firmware','mod','tape','known'].includes(x.result);
-  const d=el('div',x.file+': '+(good?(x.result=='known'?T.s_known:T.s_new)+' – '+x.text:x.result=='unknown'?T.s_unknown+' ':T.s_err+' – '+x.text),good?'ok':'bad');good?$('log').append(d):$('log').prepend(d);
-  if(x.result=='unknown'&&x.file==f.name){const c=el('select');c.add(new Option('–',''));x.places.forEach(n=>c.add(new Option(n,n)));
-   c.onchange=async()=>{if(!c.value)return;const[board,chip]=c.value.split(' ');const[y]=await send(f,{board,chip});
-    d.className=y.result=='error'?'bad':'ok';d.textContent=x.file+': '+(y.result=='error'?T.s_err:T.s_new)+' – '+y.text;showSetup()};d.append(c)}}
- showSetup()}
+ const seen=[],line=(text,cls)=>{const d=el('div',text,cls);$('log').append(d);return d};
+ for(const f of files){for(const x of await send(f))seen.push([f,x]);$('log').replaceChildren(el('div',T.s_reading+seen.length))}
+ $('log').replaceChildren();await showSetup();
+ const is=(...r)=>seen.filter(([,x])=>r.includes(x.result)),roms=is('firmware','known').length;let skipped=is('skipped').map(([,x])=>x.file);
+ if(roms)line(roms+' '+T.s_roms,'ok');
+ is('tape','mod').forEach(([,x])=>line(x.file+': '+T.s_new+' – '+x.text,'ok'));is('error').forEach(([,x])=>line(x.file+': '+T.s_err+' – '+x.text,'bad'));
+ for(const[f,x]of is('unknown')){const fit=x.places.filter(p=>missing.includes(p));if(!fit.length){skipped.push(x.file);continue}
+  if(x.file!=f.name){line(x.file+': '+T.s_single,'bad');continue}
+  const d=line(x.file+': '+T.s_unknown+' ','bad'),c=el('select');c.add(new Option('–',''));fit.forEach(n=>c.add(new Option(n,n)));
+  c.onchange=async()=>{if(!c.value)return;const[board,chip]=c.value.split(' ');const[y]=await send(f,{board,chip});
+   d.className=y.result=='error'?'bad':'ok';d.textContent=x.file+': '+(y.result=='error'?T.s_err:T.s_new)+' – '+y.text;showSetup()};d.append(c)}
+ if(skipped.length){const d=line(T.s_skipped+skipped.length);d.style.color='#999';d.title=skipped.join('\n')}}
 $('drop').onclick=()=>$('pick').click();$('pick').onchange=()=>{take([...$('pick').files]);$('pick').value=''};
 addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('over')});
 addEventListener('dragleave',()=>$('drop').classList.remove('over'));

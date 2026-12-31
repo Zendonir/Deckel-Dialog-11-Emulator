@@ -44,7 +44,8 @@ Der Browser öffnet sich mit der Oberfläche. Das Emulator-Fenster bleibt dabei 
 ![Seite Einrichten](docs/img/de/setup.png)
 
 1. Die EPROM-Dateien auf das Feld ziehen, einzeln oder als ZIP. Bekannte Inhalte werden erkannt und einsortiert, der
-   Dateiname ist egal. Bei unbekannten fragt die Seite nach dem Chip.
+   Dateiname ist egal. Was nicht dazugehört, wird übersprungen. Passt ein
+   unbekannter Inhalt zu einem fehlenden Chip, fragt die Seite nach dem Platz. Angezeigt wird, was zum Starten noch fehlt.
 2. Falls vorhanden, die Parameterdatei der Maschine (`.TAP`) dazu. Sie muss zum Firmware-Stand passen.
 3. **Einschalten.** Beim ersten Mal wird die Parameterdatei eingelesen, das dauert einige Minuten.
 

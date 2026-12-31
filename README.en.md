@@ -45,7 +45,8 @@ The browser opens with the page of the emulator. Keep the emulator window open.
 ![Set up page](docs/img/en/setup.png)
 
 1. Drop the EPROM dumps on the field, one by one or as ZIP. Known contents are recognised and sorted, the file name does
-   not matter. For unknown ones the page asks for the chip.
+   not matter. Files that do not belong here are skipped. If an unknown content fits a missing chip, the page asks
+   for its place. The page shows what is still needed for the start.
 2. If you have it, add the parameter file of the machine (`.TAP`). It must fit the firmware version.
 3. **Switch on.** The first time the parameter file is read, this takes some minutes.
 

@@ -299,7 +299,8 @@ class Files(unittest.TestCase):
         pack = io.BytesIO()
         with zipfile.ZipFile(pack, 'w') as z:
             z.writestr('a/x.bin', rom), z.writestr('a/liesmich.txt', 'text'), z.writestr('a/y.bin', b'?' * 9)
-        self.assertEqual(result('alles.zip', pack.getvalue()), ['firmware', 'error'])
+        self.assertEqual(result('alles.zip', pack.getvalue()), ['firmware', 'skipped'])
+        self.assertEqual(result('doppelt.bin', rom * 2), ['known'])            # read as a larger type
         self.assertEqual(result('nochmal.bin', rom), ['known'])
         self.assertTrue((F.FIRMWARE / 'NPC/D12_IC12/7.07.bin').is_file())
         own = b'\1\2' * 0x4000
