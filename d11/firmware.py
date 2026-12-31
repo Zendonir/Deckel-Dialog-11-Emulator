@@ -191,8 +191,7 @@ def scan(root=FIRMWARE):
                 notes.append(f'{rel}: {len(data)} Bytes, erwartet {size} - nicht verwendet')
                 continue
             notes.append(f'{rel}: unbekannter Inhalt, laut Ordner {board} Chip {chip}')
-        else:
-            notes.append(f'{rel}: nicht erkannt; bitte in den Ordner des Chips legen')
+        else:                                    # GAL files and the like: not needed
             continue
         key = (None if board == 'NPM' else version, npm if board == 'NPM' else '', board, chip)
         if key in found:

@@ -252,6 +252,12 @@ class Files(unittest.TestCase):
         self.assertEqual((found, len(notes)), ({}, 1))
         self.assertEqual(F.normalize(b'ab' * 4, 2), b'ab')
 
+    def test_other_files_are_skipped_silently(self):
+        p = self.dir / 'NPP-04' / 'GAL16V8A.JED'
+        p.parent.mkdir(parents=True)
+        p.write_bytes(b'JEDEC')
+        self.assertEqual(F.scan(self.dir), ({}, []))
+
     def test_mod_package(self):
         self.fill('7.07')
         old = F.load(root=self.dir)
