@@ -4,6 +4,7 @@ Needs NSIS 3 (makensis; Linux: sudo apt install nsis) and once the internet for 
 official Python package from nuget.org. Result: build/Dialog-11-Emulator_<version>_Setup.exe
 """
 import hashlib
+import re
 import shutil
 import subprocess
 import sys
@@ -64,6 +65,9 @@ def stage(target):
     shutil.copy(ROOT / 'native' / 'lib' / 'd11native-windows-x86_64.dll', target / 'native' / 'lib')
     for name in ('LICENSE', 'THIRD_PARTY_NOTICES.md', 'README.md'):
         text = (ROOT / name).read_text(encoding='utf-8')
+        if name == 'README.md':                  # both languages in one text without the pictures
+            text += '\n\n' + (ROOT / 'README.en.md').read_text(encoding='utf-8')
+            text = re.sub(r'\n *!\[.*\n', '', text)
         (target / f'{Path(name).stem}.txt').write_text(text, encoding='utf-8-sig', newline='\r\n')
     (target / 'installed.txt').write_text('Marks the installed version; the data is in %LOCALAPPDATA%\\Dialog 11 Emulator.\r\n')
 

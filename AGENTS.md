@@ -8,7 +8,8 @@ Emulator of the Dialog 11 CNC control. Python standard library only plus one nat
   the notes in them are tracked). No firmware bytes or texts in code, tests or documents; hashes are fine.
 - Keep V7.07 and V4.274B independent of each other. Addresses of one version do not hold for the other.
 - Offline only: no connection to real machines.
-- Facts about the hardware come from the behaviour of the firmware. Mark what is assumed.
+- Mark what is assumed about the hardware.
+- `README.md` and `README.en.md` say the same; pictures for each language in `docs/img/`.
 - Third-party code stays in `native/m68k` (Musashi), `native/z8000` and `d11/web/static`; keep the notices.
 
 ## Layout

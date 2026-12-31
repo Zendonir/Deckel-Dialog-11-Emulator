@@ -71,11 +71,12 @@ export function createMachine(canvas) {
   coolant.position.set(0.06, -0.47, 0.5); coolant.rotation.z = 0.5; coolant.visible = false; zGroup.add(coolant);
 
   // Tool path, drawn in table coordinates so it stays on the work piece
-  const maxPts = 4000;
+  const maxPts = 20000;
   const trailGeo = new THREE.BufferGeometry();
   trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(maxPts * 3), 3));
   trailGeo.setDrawRange(0, 0);
   const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xff5533 }));
+  trail.frustumCulled = false;
   xGroup.add(trail);
   let trailN = 0;
   const tipWorld = new THREE.Vector3(), tipLocal = new THREE.Vector3(), lastTip = new THREE.Vector3(1e9, 0, 0);
@@ -102,12 +103,17 @@ export function createMachine(canvas) {
     if (spinning) spindle.rotation.y += 0.6 * spinDir;
     tool.getWorldPosition(tipWorld);
     tipWorld.y -= 0.045;
-    if (tipWorld.distanceTo(lastTip) > 0.0005 && trailN < maxPts) {
-      tipLocal.copy(tipWorld); xGroup.worldToLocal(tipLocal);
-      trailGeo.attributes.position.setXYZ(trailN++, tipLocal.x, tipLocal.y, tipLocal.z);
-      trailGeo.attributes.position.needsUpdate = true;
+    xGroup.worldToLocal(tipLocal.copy(tipWorld));       // X and Y move the table, not the tool
+    if (tipLocal.distanceTo(lastTip) > 0.0005) {
+      const points = trailGeo.attributes.position;
+      if (trailN === maxPts) {                          // full: forget the older half
+        points.array.copyWithin(0, maxPts / 2 * 3);
+        trailN = maxPts / 2;
+      }
+      points.setXYZ(trailN++, tipLocal.x, tipLocal.y, tipLocal.z);
+      points.needsUpdate = true;
       trailGeo.setDrawRange(0, trailN);
-      lastTip.copy(tipWorld);
+      lastTip.copy(tipLocal);
     }
     controls.update();
     renderer.render(scene, camera);
