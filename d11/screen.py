@@ -3,6 +3,9 @@ import struct
 import zlib
 
 WIDTH, HEIGHT = 640, 400
+# The firmware sets the start of the three split screens 4 words (16 pixels) before the
+# first line, the start of the window not: the chip shows these words outside the picture.
+LEAD = 4
 # Colours after photos of a real screen; bit 0 = red (looks orange), 1 = green,
 # 2 = blue, 3 = lighter (assumed).
 PALETTE = [(0, 0, 0), (255, 128, 0), (0, 230, 0), (255, 230, 0),
@@ -38,6 +41,7 @@ def compose(system):
         n = min(HEIGHT - y, r(lines) & 0xfff)
         if visible:
             start, pitch = g.plane(bank)
+            start += LEAD
             for i in range(n):
                 pixels[(y + i) * WIDTH:(y + i + 1) * WIDTH] = _row(g.vram, start + i * pitch, WIDTH // 4)
         y += max(0, n)

@@ -80,7 +80,8 @@ You can also place them yourself: EPROM dumps in `firmware/`, one folder per chi
 | Drives | **I** on, **0** off |
 | Axes, spindle, coolant | act while the key is held |
 | Knobs | feed, rapid and spindle; click or mouse wheel |
-| 3D view | machine and path, turn and zoom with the mouse; below it the scales and the display of the control |
+| NC Start, Stop | start the program; Stop halts it, Start continues |
+| 3D view | machine and path, turn and zoom with the mouse; top left the scales and the display of the control |
 | Move by hand | moves an axis as if someone turned the handwheel |
 | PLC inputs, state | can be opened at the bottom |
 

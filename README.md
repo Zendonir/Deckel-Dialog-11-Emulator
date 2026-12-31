@@ -79,7 +79,8 @@ Datenordner). Von Hand geht es auch: EPROM-Inhalte nach `firmware/`, je Chip ein
 | Antriebe | **I** ein, **0** aus |
 | Achsen, Spindel, Kühlmittel | wirken, solange die Taste gedrückt ist |
 | Drehknöpfe | Vorschub, Eilgang und Spindel; Klick oder Mausrad |
-| 3D-Ansicht | Maschine und gefahrene Bahn, mit der Maus drehen und zoomen; darunter Messsystem und Anzeige der Steuerung |
+| NC Start, Stop | Programm starten; Stop hält an, Start fährt weiter |
+| 3D-Ansicht | Maschine und gefahrene Bahn, mit der Maus drehen und zoomen; oben links Messsystem und Anzeige der Steuerung |
 | Achse von Hand | verschiebt eine Achse, als würde jemand am Handrad drehen |
 | SPS-Eingänge, Zustand | aufklappbar, ganz unten |
 

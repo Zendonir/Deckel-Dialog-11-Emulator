@@ -35,7 +35,7 @@ FUNCTIONS = {
 # Machine keys: evaluated by the PLC, active while held (drives on).
 MACHINE_KEYS = {
     'X+': (1, 0, 2), 'X-': (1, 0, 4), 'Y+': (2, 0, 4), 'Y-': (0, 0, 2), 'Z+': (0, 0, 3), 'Z-': (2, 0, 3),
-    'NC-Start': (0, 1, 2), 'Kühlmittel': (0, 1, 0),
+    'NC-Start': (0, 1, 2), 'NC-Stop': (0, 1, 1), 'Kühlmittel': (0, 1, 0),
     'Spindel M4': (2, 0, 7), 'Spindel M3': (2, 1, 0), 'Spindel Halt': (1, 0, 7),
 }
 

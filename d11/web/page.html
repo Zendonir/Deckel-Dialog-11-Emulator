@@ -10,26 +10,28 @@ button:active,button.on{filter:brightness(1.7)}
 #power.live{background:#3c8a3c}
 #msg{color:#fc6}
 progress{width:220px}
-.wrap{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
-.cab{background:#17191c;border-radius:14px;padding:16px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.cab{background:#17191c;border-radius:14px;padding:16px;width:800px;margin:0 auto}
+@media(max-width:1000px){.wrap{grid-template-columns:minmax(0,1fr)}}
 #scr{width:800px;height:500px;max-width:100%;image-rendering:pixelated;display:block;margin:0 auto 12px;background:#000;border-radius:6px}
 .row{display:flex;gap:4px;margin-bottom:4px}
 .soft{justify-content:center;gap:0;width:800px;max-width:100%;margin:0 auto 10px}
 .soft button{flex:1;margin:0 6px;height:24px}
 .k{width:32px;height:26px;padding:0}.k.w{width:56px}
 .ed .k{width:62px;font-size:11px}
-.cols{display:flex;gap:22px;flex-wrap:wrap;justify-content:center}
+.cols{display:flex;gap:22px;flex-wrap:wrap;justify-content:center}.keys{gap:10px;justify-content:space-between;margin-top:12px}
 .m{width:46px;height:36px;font-size:14px;background:#3c8a3c;color:#fff}
 .m.r{background:#c23b2c}.m.y{background:#b9b9b0;color:#111}
 .grid{display:grid;gap:6px;justify-content:center}
 .t{text-align:center;color:#aaa;margin-bottom:4px}
-.knob{width:92px;text-align:center}
+.knob{width:74px;text-align:center}
 .dial{width:54px;height:54px;border-radius:50%;margin:2px auto;background:#111;border:3px solid #444;position:relative;cursor:pointer}
 .dial i{position:absolute;left:25px;top:4px;width:4px;height:20px;background:#eee;transform-origin:2px 23px;border-radius:2px}
 .v{color:#9cf}
-.view{flex:1;min-width:380px}
-#m3d{width:100%;height:480px;display:block;border-radius:10px}
-#pos{white-space:pre;font:bold 14px monospace;color:#9f9;margin:8px 0}
+.view{display:flex;flex-direction:column;gap:8px;height:var(--room,560px);min-height:420px}
+.stage{flex:1;min-height:0;position:relative}
+#m3d{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:14px}
+#pos{position:absolute;left:14px;top:12px;white-space:pre;font:bold 15px monospace;color:#9f9;background:#17191cb0;border-radius:8px;padding:6px 10px;pointer-events:none}
 .view .row{flex-wrap:wrap;align-items:center;gap:6px}
 table{border-collapse:collapse}td{text-align:center;padding:1px 3px}
 details{margin-top:12px}pre{color:#9c9;white-space:pre-wrap;font-size:11px;max-width:1200px}
@@ -39,8 +41,8 @@ details{margin-top:12px}pre{color:#9c9;white-space:pre-wrap;font-size:11px;max-w
 #setup input,#setup select{background:#2b2e33;color:#eee;border:1px solid #555;border-radius:4px;padding:4px}
 #setup button{padding:5px 12px}#setupbody[inert]{opacity:.45}#setup a{color:#9cf}.ok{color:#8f8}.bad{color:#fa8}#log{max-height:180px;overflow:auto;margin-top:8px}
 </style></head><body>
-<div id="bar"><button id="power"></button><button id="read" hidden></button><button id="cfg" data-t="s_open"></button><span id="info"></span><progress id="prog" max="1" hidden></progress><span id="msg"></span></div>
-<div id="setup" hidden>
+<div id="bar" class="big"><button id="power"></button><button id="read" hidden></button><button id="cfg" data-t="s_open"></button><span id="info"></span><progress id="prog" max="1" hidden></progress><span id="msg"></span></div>
+<div id="setup" class="big" hidden>
  <h2 data-t="s_title"></h2>
  <p id="offfirst" class="bad" data-t="s_offfirst" hidden></p><div id="setupbody">
  <div id="drop" data-t="s_drop"></div><input type="file" id="pick" multiple hidden>
@@ -62,7 +64,7 @@ details{margin-top:12px}pre{color:#9c9;white-space:pre-wrap;font-size:11px;max-w
   <div id="kbd"></div>
   <div id="ed" class="ed"></div>
  </div>
- <div class="cols" style="margin-top:14px">
+ <div class="cols keys">
   <div><div class="t" data-t="keysw"></div><div class="grid" id="keysw" style="grid-template-columns:46px 46px"></div></div>
   <div><div class="t" data-t="drives"></div><div class="grid" style="grid-template-columns:46px 46px">
    <button class="m r" id="d0">0</button><button class="m" id="d1">I</button></div><div class="t v" id="drv" style="margin-top:4px"></div></div>
@@ -72,20 +74,19 @@ details{margin-top:12px}pre{color:#9c9;white-space:pre-wrap;font-size:11px;max-w
   <div><div class="t" data-t="spindle"></div><div class="grid" style="grid-template-columns:repeat(2,46px)">
    <button class="m" data-m="Spindel M3" title="M3">↻</button><button class="m" data-m="Spindel M4" title="M4">↺</button>
    <button class="m r" data-m="Spindel Halt">0</button><button class="m y" data-m="Kühlmittel" data-tt="coolant">💧</button></div></div>
-  <div><div class="t">NC</div><button class="m" data-m="NC-Start" style="width:64px">Start</button></div>
-  <div class="row" id="knobs"></div>
+  <div><div class="t">NC</div><div class="grid"><button class="m" data-m="NC-Start" style="width:60px">Start</button><button class="m r" data-m="NC-Stop" style="width:60px">Stop</button></div></div>
+  <div class="row" id="knobs" style="margin:0"></div>
  </div>
 </div>
 <div class="view">
- <canvas id="m3d"></canvas>
- <div id="pos"></div>
- <div class="row" id="move"><span data-t="byhand"></span></div>
+ <div class="stage"><canvas id="m3d"></canvas><div id="pos" class="big"></div></div>
+ <div class="big"><div class="row" id="move"><span data-t="byhand"></span></div>
  <div class="row"><span data-t="flip"></span><label><input type="checkbox" data-ax="0">X</label><label><input type="checkbox" data-ax="1">Y</label><label><input type="checkbox" data-ax="2">Z</label>
-  <button id="clr" data-t="clear"></button></div>
+  <button id="clr" data-t="clear"></button></div></div>
 </div>
 </div>
-<details><summary data-t="inputs"></summary><table id="inp"></table></details>
-<details><summary data-t="state"></summary><pre id="st"></pre></details>
+<details class="big"><summary data-t="inputs"></summary><table id="inp"></table></details>
+<details class="big"><summary data-t="state"></summary><pre id="st"></pre></details>
 <script type="importmap">{"imports":{"three":"/static/three.module.min.js"}}</script>
 <script>
 const D=/*DATA*/null, $=id=>document.getElementById(id);
@@ -130,7 +131,7 @@ const row=p=>{const d=document.createElement('div');d.className='row';p.appendCh
 for(let i=1;i<9;i++)button($('soft'),'Softkey '+i,'F'+i);
 [['%',';','/',',','[','(','7','8','9'],[...'ABCDEFG>456'],[...'HIJKLMN:123'],[...'OPQRSTU=-0.'],['Shift',...'VWXYZ*','Leer','Enter']]
  .forEach(r=>{const d=row($('kbd'));r.forEach(n=>button(d,n,n=='Leer'?'␣':n,'k'+(n.length>1?' w':'')))});
-[['Anzeige','Programmlauf|Prog.lauf','Programmieren|Prog.'],['Info','Help','Mode'],['DIA','Grafik','Exit'],['Pos1','Cursor hoch|↑','Einfügen|Einf.'],['Cursor links|←','Cursor ab|↓','Cursor rechts|→'],['Löschen|Lösch.']]
+[['Anzeige','Programmlauf|Prog.lauf','Programmieren|Prog.'],['Info','Help','Mode'],['DIA','Grafik','Exit'],['Pos1','Cursor hoch|↑','Einfügen|Einf.','Löschen|Lösch.'],['Cursor links|←','Cursor ab|↓','Cursor rechts|→']]
  .forEach(r=>{const d=row($('ed'));r.forEach(c=>{const [n,t]=c.split('|');button(d,n,t||n)})});
 // machine keys act while they are held; a short tap is stretched so the control sees it
 document.querySelectorAll('[data-m]').forEach(b=>{const name=b.dataset.m;let since=0;
@@ -145,7 +146,7 @@ const knobs={};
  let pos=0;const dial=k.children[1];
  knobs[col]=p=>{pos=p;k.lastChild.textContent=DE?values[p]:String(values[p]).replace('Stufe','Step');dial.firstChild.style.transform='rotate('+(-135+270*p/(values.length-1))+'deg)'};
  const turn=d=>{const p=Math.max(0,Math.min(values.length-1,pos+d));if(p!=pos){knobs[col](p);post('/switch',{col,pos:p})}};
- dial.onclick=e=>turn(e.offsetX<27?-1:1);dial.onwheel=e=>{e.preventDefault();turn(e.deltaY<0?1:-1)};knobs[col](D.switches[col].default)});
+ dial.onclick=e=>{const b=dial.getBoundingClientRect();turn(e.clientX<b.x+b.width/2?-1:1)};dial.onwheel=e=>{e.preventDefault();turn(e.deltaY<0?1:-1)};knobs[col](D.switches[col].default)});
 (()=>{const h=$('inp').insertRow();h.insertCell();for(let b=15;b>=0;b--)h.insertCell().textContent=b;
  D.inputWords.forEach(w=>{const r=$('inp').insertRow();r.insertCell().textContent='I'+w;
   for(let b=15;b>=0;b--){const x=document.createElement('input');x.type='checkbox';x.id='i'+w+'_'+b;x.title='I'+w+'.'+b;
@@ -154,6 +155,14 @@ const PC={Enter:'Enter',ArrowRight:'Cursor rechts',ArrowLeft:'Cursor links',Arro
 for(let i=1;i<9;i++)PC['F'+i]='Softkey '+i;
 document.addEventListener('keydown',e=>{if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName=='INPUT')return;
  const n=PC[e.key]||(e.key.length==1&&e.key.toUpperCase() in D.names?e.key.toUpperCase():null);if(n){e.preventDefault();press(n)}});
+// -- size: control and 3D view share the window, the control is as large as its half allows --
+function fit(){const cab=document.querySelector('.cab'),wrap=document.querySelector('.wrap'),g=Math.max(1,Math.min(1.6,innerHeight/950));
+ document.querySelectorAll('.big').forEach(e=>e.style.zoom=g);
+ const room=innerHeight-$('bar').getBoundingClientRect().height-(12+12+10+56)*g;       // margins and the two closed lists below
+ cab.style.zoom=1;const wide=getComputedStyle(wrap).gridTemplateColumns.split(' ').length>1,w=parseFloat(getComputedStyle(wrap).gridTemplateColumns);
+ const byWidth=w/cab.offsetWidth;cab.style.zoom=wide?Math.min(byWidth,Math.max(room/cab.offsetHeight,.65)):Math.min(byWidth,1.3);
+ wrap.style.setProperty('--room',wide?Math.max(room,cab.getBoundingClientRect().height)+'px':'520px')}
+addEventListener('resize',fit);
 let mode='';
 // -- set-up --
 let missing=[];                                 // chips the start still needs, as 'NPM IC1'
@@ -229,7 +238,7 @@ async function look(){try{const j=await(await fetch('/status')).json();
  $('st').textContent=JSON.stringify(j,null,1);
  const im=new Image();im.onload=()=>$('scr').src=im.src;im.src='/screen.png?'+Date.now();
 }catch(e){$('info').textContent='–'}setTimeout(look,500)}
-look();
+fit();look();
 </script>
 <script type="module">
 import {createMachine} from '/static/machine3d.js';

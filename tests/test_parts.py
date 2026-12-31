@@ -191,9 +191,9 @@ class Chips(unittest.TestCase):
         c.tick_counts(5)
         self.assertFalse(c.irq)
 
-    def graphics(self):
+    def graphics(self):                                                     # start 4 words early, as the firmware does
         g = HD63484()
-        g.reg.update({2: 0x200, 4: 0x4000, 6: 0x4000, 0x8a: 400, 0xca: 160, 0xcc: 0, 0xce: 0})
+        g.reg.update({2: 0x200, 4: 0x4000, 6: 0x4000, 0x8a: 400, 0xca: 160, 0xcc: 15, 0xce: 0xfffc})
         return g
 
     def command(self, g, *words):

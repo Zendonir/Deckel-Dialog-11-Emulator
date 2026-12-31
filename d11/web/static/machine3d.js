@@ -1,5 +1,6 @@
-// Schematic 3D view of a universal milling machine: X moves the table, Y the table
-// support up and down, Z the ram of the spindle head. Sizes are not to scale.
+// Schematic 3D view of a universal milling machine: X moves the table to the right,
+// Z+ lowers the table support, Y+ moves the ram of the spindle head towards the
+// operator (assumed). Sizes are not to scale; zero is the plus end of every axis.
 import * as THREE from 'three';
 import { OrbitControls } from '/static/OrbitControls.js';
 
@@ -43,13 +44,13 @@ export function createMachine(canvas) {
   const column = box(0.62, 1.55, 0.5, paint); column.position.set(0, 0.12 + 0.775, -0.3); scene.add(column);
   const guide = box(0.42, 1.0, 0.04, 0x6f7c76, 0.5); guide.position.set(0, 0.62, -0.03); scene.add(guide);
 
-  // Y: table bracket moving vertically on the column front
-  const yGroup = new THREE.Group(); scene.add(yGroup);
-  const bracket = box(0.62, 0.32, 0.34, paint); bracket.position.set(0, 0, 0.17); yGroup.add(bracket);
-  const spindleY = cyl(0.018, 0.55, 0xb8b8b8); spindleY.position.set(0, -0.42, 0.22); yGroup.add(spindleY);
+  // Z: table bracket moving vertically on the column front
+  const knee = new THREE.Group(); scene.add(knee);
+  const bracket = box(0.62, 0.32, 0.34, paint); bracket.position.set(0, 0, 0.17); knee.add(bracket);
+  const screw = cyl(0.018, 0.55, 0xb8b8b8); screw.position.set(0, -0.42, 0.22); knee.add(screw);
 
   // X: table moving left/right on the bracket
-  const xGroup = new THREE.Group(); xGroup.position.set(0, 0.19, 0.2); yGroup.add(xGroup);
+  const xGroup = new THREE.Group(); xGroup.position.set(0, 0.19, 0.2); knee.add(xGroup);
   const table = box(0.95, 0.06, 0.34, 0x7d8a84, 0.45); xGroup.add(table);
   for (let i = -1; i <= 1; i++) {
     const slot = box(0.95, 0.012, 0.018, 0x2b2f33); slot.position.set(0, 0.026, i * 0.09); xGroup.add(slot);
@@ -57,18 +58,18 @@ export function createMachine(canvas) {
   const work = box(0.16, 0.06, 0.12, 0xc9a35b, 0.2); work.position.set(0, 0.06, 0); xGroup.add(work);
   const handX = cyl(0.05, 0.02, 0x333333); handX.rotation.z = Math.PI / 2; handX.position.set(0.5, 0, 0); xGroup.add(handX);
 
-  // Z: spindle head ram on top of the column, moving towards the operator
-  const zGroup = new THREE.Group(); zGroup.position.set(0, 1.55, -0.2); scene.add(zGroup);
-  const ram = box(0.34, 0.24, 0.75, paint); ram.position.set(0, 0, 0.12); zGroup.add(ram);
-  const head = box(0.26, 0.32, 0.26, 0x7f938a); head.position.set(0, -0.2, 0.5); zGroup.add(head);
-  const motor = cyl(0.09, 0.22, 0x5b6661); motor.position.set(0, 0.2, 0.08); zGroup.add(motor);
-  const spindle = new THREE.Group(); spindle.position.set(0, -0.38, 0.5); zGroup.add(spindle);
+  // Y: spindle head ram on top of the column, moving towards the operator
+  const slide = new THREE.Group(); slide.position.set(0, 1.55, 0); scene.add(slide);
+  const ram = box(0.34, 0.24, 0.75, paint); ram.position.set(0, 0, 0.12); slide.add(ram);
+  const head = box(0.26, 0.32, 0.26, 0x7f938a); head.position.set(0, -0.2, 0.5); slide.add(head);
+  const motor = cyl(0.09, 0.22, 0x5b6661); motor.position.set(0, 0.2, 0.08); slide.add(motor);
+  const spindle = new THREE.Group(); spindle.position.set(0, -0.38, 0.5); slide.add(spindle);
   const quill = cyl(0.045, 0.1, 0xb9bec2); spindle.add(quill);
   const tool = cyl(0.008, 0.09, 0xe0e0e0, 12); tool.position.y = -0.09; spindle.add(tool);
   const flute = box(0.004, 0.08, 0.017, 0x9a9a9a); flute.position.y = -0.09; spindle.add(flute);
   const coolant = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.12, 12),
     new THREE.MeshBasicMaterial({ color: 0x55c8ff, transparent: true, opacity: 0.6 }));
-  coolant.position.set(0.06, -0.47, 0.5); coolant.rotation.z = 0.5; coolant.visible = false; zGroup.add(coolant);
+  coolant.position.set(0.06, -0.47, 0.5); coolant.rotation.z = 0.5; coolant.visible = false; slide.add(coolant);
 
   // Tool path, drawn in table coordinates so it stays on the work piece
   const maxPts = 20000;
@@ -97,13 +98,13 @@ export function createMachine(canvas) {
   function frame() {
     resize();
     for (let k = 0; k < 3; k++) shown[k] += (target[k] - shown[k]) * 0.35;
-    xGroup.position.x = sign[0] * shown[0] * MM;
-    yGroup.position.y = 0.62 + sign[1] * shown[1] * MM;
-    zGroup.position.z = -0.2 + sign[2] * shown[2] * MM;
+    xGroup.position.x = 0.2 + sign[0] * shown[0] * MM;
+    slide.position.z = sign[1] * shown[1] * MM;
+    knee.position.y = 0.42 - sign[2] * shown[2] * MM;
     if (spinning) spindle.rotation.y += 0.6 * spinDir;
     tool.getWorldPosition(tipWorld);
     tipWorld.y -= 0.045;
-    xGroup.worldToLocal(tipLocal.copy(tipWorld));       // X and Y move the table, not the tool
+    xGroup.worldToLocal(tipLocal.copy(tipWorld));       // X and Z move the table, not the tool
     if (tipLocal.distanceTo(lastTip) > 0.0005) {
       const points = trailGeo.attributes.position;
       if (trailN === maxPts) {                          // full: forget the older half
